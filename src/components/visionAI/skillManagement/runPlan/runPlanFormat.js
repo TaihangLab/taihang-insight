@@ -28,11 +28,11 @@ export function formatWeekdays(cycle) {
   return '每周' + days.map(d => WEEKDAY_LABELS[d] || d).join('、');
 }
 
-/** 运行时段：01:30 - 23:59，多段用逗号分隔 */
+/** 运行时段：填写了才展示；留空表示全天 */
 export function formatPeriods(cycle) {
-  const periods = (cycle && cycle.periods) || [];
-  if (!periods.length) return '00:00 - 23:59';
-  return periods.map(p => `${p.start || '00:00'} - ${p.end || '23:59'}`).join('，');
+  const periods = ((cycle && cycle.periods) || []).filter(p => p && p.start && p.end);
+  if (!periods.length) return '全天';
+  return periods.map(p => `${p.start} - ${p.end}`).join('，');
 }
 
 /** 运行周期一行展示（列表用） */
