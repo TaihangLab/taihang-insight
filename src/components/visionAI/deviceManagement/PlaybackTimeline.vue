@@ -35,8 +35,9 @@
           value-format="HH:mm:ss"
           format="HH:mm:ss"
           placeholder="时间"
+          :append-to-body="true"
           style="width: 120px;"
-          @change="$emit('time-change', $event)"
+          @input="$emit('time-change', $event)"
         />
       </div>
     </div>

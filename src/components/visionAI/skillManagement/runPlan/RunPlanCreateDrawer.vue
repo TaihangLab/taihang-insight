@@ -158,7 +158,7 @@
             </el-form-item>
 
             <el-form-item label="运行周期" required>
-              <div class="hint">按所选星期与时段周期性执行，每个点位派生一条运行任务</div>
+              <div class="hint">按所选星期执行。运行时段不填则全天运行；填写后按该时段启停</div>
               <div class="cycle-box">
                 <div class="cycle-row">
                   <span class="cycle-label">运行频率<span class="req">*</span></span>
@@ -172,10 +172,10 @@
                   </div>
                 </div>
                 <div class="cycle-row" v-for="(p, i) in form.run_cycle.periods" :key="i">
-                  <span class="cycle-label">{{ i === 0 ? '运行时段' : '' }}<span class="req" v-if="i === 0">*</span></span>
-                  <el-time-picker v-model="p.start" value-format="HH:mm" format="HH:mm" placeholder="开始" size="small" style="width: 120px;"></el-time-picker>
+                  <span class="cycle-label">{{ i === 0 ? '运行时段' : '' }}</span>
+                  <el-time-picker v-model="p.start" value-format="HH:mm" format="HH:mm" placeholder="开始，可空" clearable size="small" style="width: 130px;"></el-time-picker>
                   <span class="dash">至</span>
-                  <el-time-picker v-model="p.end" value-format="HH:mm" format="HH:mm" placeholder="结束" size="small" style="width: 120px;"></el-time-picker>
+                  <el-time-picker v-model="p.end" value-format="HH:mm" format="HH:mm" placeholder="结束，可空" clearable size="small" style="width: 130px;"></el-time-picker>
                   <i v-if="i > 0 && !isView" class="el-icon-delete del-period" @click="removePeriod(i)"></i>
                 </div>
                 <a class="add-period" v-if="form.run_cycle.periods.length < 5 && !isView" @click="addPeriod">
@@ -865,6 +865,18 @@ function defaultAlertConfig() {
   };
 }
 
+function normalizeRunCycle(cycle) {
+  const base = defaultForm().run_cycle;
+  const src = Object.assign({}, base, cycle || {});
+  const periods = Array.isArray(src.periods) ? src.periods : [];
+  const complete = periods.filter(p => p && p.start && p.end);
+  src.periods = complete.length
+    ? complete.map(p => ({ start: p.start, end: p.end }))
+    : [{ start: '', end: '' }];
+  if (!src.weekdays || !src.weekdays.length) src.weekdays = [1, 2, 3, 4, 5, 6, 7];
+  return src;
+}
+
 function defaultForm() {
   return {
     analysis_resource: 'cloud',
@@ -877,7 +889,7 @@ function defaultForm() {
     run_cycle: {
       type: 'loop',
       weekdays: [1, 2, 3, 4, 5, 6, 7],
-      periods: [{ start: '00:00', end: '23:59' }]
+      periods: [{ start: '', end: '' }]
     },
     frame_extraction: {
       interval_seconds: 1,
@@ -1212,7 +1224,7 @@ export default {
           llm_skill_id: p.llm_skill_id || '',
           skill_name: p.skill_name || '',
           enabled: p.enabled !== false,
-          run_cycle: Object.assign(defaultForm().run_cycle, p.run_cycle || {}),
+          run_cycle: normalizeRunCycle(p.run_cycle),
           frame_extraction: Object.assign(defaultForm().frame_extraction, p.frame_extraction || {}),
           skill_params: Object.assign({}, p.skill_params || {}),
           required_models: Array.isArray(p.required_models)
@@ -1363,7 +1375,7 @@ export default {
     },
     addPeriod() {
       if (this.form.run_cycle.periods.length < 5) {
-        this.form.run_cycle.periods.push({ start: '00:00', end: '23:59' });
+        this.form.run_cycle.periods.push({ start: '', end: '' });
       }
     },
     removePeriod(i) {
@@ -2056,6 +2068,8 @@ export default {
         if (!this.form.skill_ref) { this.$message.warning('请选择 AI 技能'); return; }
         if (!this.form.cameras.length) { this.$message.warning('请至少选择一个点位'); return; }
         if (!this.form.run_cycle.weekdays.length) { this.$message.warning('请选择运行频率'); return; }
+        const half = (this.form.run_cycle.periods || []).find(p => Boolean(p.start) !== Boolean(p.end));
+        if (half) { this.$message.warning('运行时段请同时填写开始和结束时间，或全部留空表示全天'); return; }
         this.step += 1;
         await this.autoCaptureMissingRefs();
         return;
@@ -2087,7 +2101,14 @@ export default {
         skill_kind: this.form.skill_kind,
         skill_name: this.form.skill_name,
         enabled: this.form.enabled,
-        run_cycle: this.form.run_cycle,
+        run_cycle: {
+          type: this.form.run_cycle.type,
+          weekdays: this.form.run_cycle.weekdays,
+          periods: (this.form.run_cycle.periods || []).filter(p => p.start && p.end).map(p => ({
+            start: p.start,
+            end: p.end
+          }))
+        },
         frame_extraction: this.form.frame_extraction,
         skill_params: this.pickCurrentSkillParams(),
         required_models: this.form.skill_kind === 'llm' ? [] : this.normalizeRequiredModelsForSave(),
