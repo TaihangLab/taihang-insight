@@ -25,8 +25,9 @@
           value-format="yyyy-MM-dd"
           format="yyyy-MM-dd"
           placeholder="选择日期"
+          :append-to-body="true"
           style="width: 140px;"
-          @change="$emit('date-change', $event)"
+          @input="$emit('date-change', $event)"
         />
         <el-time-picker
           :value="time"
