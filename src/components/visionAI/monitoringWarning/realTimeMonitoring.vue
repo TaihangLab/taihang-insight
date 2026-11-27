@@ -78,6 +78,7 @@
                         :key="videoUrl[index-1]"
                         :ref="'player'+(index-1)"
                         :videoUrl="videoUrl[index-1]"
+                        :videoCodec="videoCodec[index-1]"
                         fluent autoplay
                         @screenshot="shot"
                         @destroy="destroy"/>
@@ -144,6 +145,7 @@
                         :key="videoUrl[index-1]"
                         :ref="'player'+(index-1)"
                         :videoUrl="videoUrl[index-1]"
+                        :videoCodec="videoCodec[index-1]"
                         fluent autoplay
                         @screenshot="shot"
                         @destroy="destroy"/>
@@ -476,6 +478,7 @@ export default {
       enterCountText: {},
       // 视频URL数组
       videoUrl: [],
+      videoCodec: {},
       playProtocol: {},
       flvFallbackUrl: {},
       rtcFailed: {},
@@ -870,6 +873,7 @@ export default {
     clear(idx) {
       const cell = idx - 1
       this.$set(this.videoUrl, cell, '');
+      this.$set(this.videoCodec, cell, '');
       this.$set(this.videoTip, cell, '');
       this.$set(this.playProtocol, cell, '');
       this.$set(this.flvFallbackUrl, cell, '');
@@ -883,23 +887,27 @@ export default {
       if (this.playProtocol[idx] !== 'webrtc') return
       const raw = this.rawVideoUrl[idx]
       const current = this.videoUrl[idx]
-      // 画框流还没就绪时回到原画面，过几秒再试。不要改播 18080 的 FLV，否则 Jessibuca 停在 0 kb/s 黑屏。
+      // 画框流还没就绪或 WebRTC 失败时，回到原画面（H.265 已优先 FLV）。
       if (raw && current && current !== raw) {
         this.$set(this.resultRetryAt, idx, Date.now() + 4000)
         this.applyCameraPlay(idx)
         return
       }
       if (this.rtcFailed[idx]) return
-      const flv = this.flvFallbackUrl[idx]
+      const flv = this.flvFallbackUrl[idx] || this.rawFlvFallbackUrl[idx]
       this.$set(this.rtcFailed, idx, true)
-      if (!flv) {
-        this.$set(this.videoTip, idx, "播放失败: WebRTC 不可用")
-        this.setPlayUrl("", idx)
+      if (flv) {
+        console.warn('WebRTC 播放失败，回退 HTTP-FLV', idx)
+        this.$set(this.playProtocol, idx, 'flv')
+        this.setPlayUrl(flv, idx)
         return
       }
-      console.warn('WebRTC 播放失败，回退 HTTP-FLV', idx)
-      this.$set(this.playProtocol, idx, 'flv')
-      this.setPlayUrl(flv, idx)
+      if (raw && current !== raw) {
+        this.applyCameraPlay(idx)
+        return
+      }
+      this.$set(this.videoTip, idx, "播放失败: WebRTC 不可用")
+      this.setPlayUrl("", idx)
     },
     setPlayUrl(url, idx) {
       this.$set(this.videoUrl, idx, url);
@@ -965,18 +973,25 @@ export default {
           if (rtcUrl.startsWith('/')) {
             rtcUrl = String(config.API_BASE_URL || '').replace(/\/$/, '') + rtcUrl
           }
-          const videoUrl = rtcUrl || flvUrl;
+          // H.265 原流走 Jessibuca FLV，避免浏览器 WebRTC 黑屏。
+          const preferFlv = streamData.prefer_protocol === 'flv'
+            || streamData.video_codec === 'h265'
+            || (!!flvUrl && !rtcUrl)
+          const useFlv = preferFlv && !!flvUrl
+          const videoUrl = useFlv ? flvUrl : (rtcUrl || flvUrl);
+          const protocol = useFlv ? 'flv' : (rtcUrl ? 'webrtc' : 'flv');
 
           if (videoUrl) {
             this.$set(this.taskPickCleared, idxTmp, false);
-            this.$set(this.rawPlayProtocol, idxTmp, rtcUrl ? 'webrtc' : 'flv');
+            this.$set(this.rawPlayProtocol, idxTmp, protocol);
             this.$set(this.rawVideoUrl, idxTmp, videoUrl);
             this.$set(this.rawFlvFallbackUrl, idxTmp, flvUrl || '');
-            this.$set(this.playProtocol, idxTmp, rtcUrl ? 'webrtc' : 'flv');
+            this.$set(this.playProtocol, idxTmp, protocol);
+            this.$set(this.videoCodec, idxTmp, streamData.video_codec || '');
             this.$set(this.flvFallbackUrl, idxTmp, flvUrl || '');
             this.$set(this.rtcFailed, idxTmp, false);
             this.$set(this.resultRetryAt, idxTmp, 0);
-            console.log('✅ 获取播放地址成功:', rtcUrl ? 'webrtc' : 'flv', videoUrl);
+            console.log('✅ 获取播放地址成功:', protocol, videoUrl, 'codec=', streamData.video_codec || '');
             this.setPlayUrl(videoUrl, idxTmp);
 
             // 先标记加载中，避免首帧渲染成「暂无运行任务」；force 开启完整 8s 重试
@@ -3145,27 +3160,44 @@ export default {
       this.setPlayUrl(url, index)
     },
     resultStreamUrls(play) {
-      // 画框流若直接用 http://127.0.0.1:18080 的 FLV，局域网打开页面时会打到浏览者自己的电脑，
-      // Jessibuca 就停在「请稍等，视频加载中」且 0 kb/s。和原画面一样走同源 WebRTC。
+      // 画框流优先同源 WebRTC（H.264）。FLV 若写成 127.0.0.1:18080，局域网会打到浏览者本机。
       const config = require('../../../../config/index.js')
       let rtcUrl = (play && play.webrtc) || ''
       if (rtcUrl.startsWith('/')) {
         rtcUrl = String(config.API_BASE_URL || '').replace(/\/$/, '') + rtcUrl
       }
-      const flvUrl = (play && (play.http_flv || play.ws_flv)) || ''
+      let flvUrl = (play && (play.http_flv || play.ws_flv)) || ''
+      try {
+        if (flvUrl) {
+          const u = new URL(flvUrl, window.location.origin)
+          if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') {
+            u.hostname = window.location.hostname
+            flvUrl = u.toString()
+          }
+        }
+      } catch (e) {
+        flvUrl = ''
+      }
       return { rtcUrl, flvUrl }
     },
     applyResultStreamPlay(index) {
       const task = this.getSelectedTask(index)
       const play = task && task.result_stream
       if (!play || !play.enabled) return
-      const { rtcUrl } = this.resultStreamUrls(play)
-      if (!rtcUrl) return
+      const { rtcUrl, flvUrl } = this.resultStreamUrls(play)
+      if (!rtcUrl && !flvUrl) return
       this.$set(this.rtcFailed, index, false)
       this.$set(this.resultRetryAt, index, 0)
-      this.$set(this.playProtocol, index, 'webrtc')
-      this.$set(this.flvFallbackUrl, index, this.rawFlvFallbackUrl[index] || '')
-      this.setPlayUrl(rtcUrl, index)
+      // 画框流是 H.264，WebRTC 可用；失败时回退到画框 FLV 或原画面 FLV。
+      if (rtcUrl) {
+        this.$set(this.playProtocol, index, 'webrtc')
+        this.$set(this.flvFallbackUrl, index, flvUrl || this.rawFlvFallbackUrl[index] || '')
+        this.setPlayUrl(rtcUrl, index)
+        return
+      }
+      this.$set(this.playProtocol, index, 'flv')
+      this.$set(this.flvFallbackUrl, index, flvUrl || this.rawFlvFallbackUrl[index] || '')
+      this.setPlayUrl(flvUrl, index)
     },
     playSelectedResultStream(index) {
       const task = this.getSelectedTask(index)

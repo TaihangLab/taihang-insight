@@ -96,6 +96,11 @@ export default {
       this.endpoint.on(Events.WEBRTC_OFFER_ANWSER_EXCHANGE_FAILED, (e) => {
         if (sid !== this.sessionId) return
         const msg = (e && e.msg) || ''
+        // H.265 / 无活跃轨道：再试也出不来，立刻交给上层改 FLV。
+        if (e && e.code === -400 && /have_active_media|活跃的track|H265|HEVC|不支持/i.test(msg)) {
+          this.$emit('error', { reason: 'no-active-media', detail: e })
+          return
+        }
         if (e && e.code === -400 && /流不存在/.test(msg) && this.retryCount < 2) {
           this.retryCount += 1
           this.retryTimer = setTimeout(() => {

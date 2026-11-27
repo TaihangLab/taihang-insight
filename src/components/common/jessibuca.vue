@@ -46,7 +46,7 @@ export default {
       forceNoOffscreen: false,
     };
   },
-  props: ['videoUrl', 'error', 'hasAudio', 'height'],
+  props: ['videoUrl', 'error', 'hasAudio', 'height', 'videoCodec'],
   created() {
     let paramUrl = decodeURIComponent(this.$route.params.url)
     this.$nextTick(() => {
@@ -109,6 +109,9 @@ export default {
     },
     create() {
       const isFirefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)
+      const codec = String(this.videoCodec || '').toLowerCase()
+      const hevc = codec === 'h265' || codec === 'hevc'
+      const flv = typeof this.videoUrl === 'string' && this.videoUrl.indexOf('.flv') >= 0
       let options = {
         container: this.$refs.container,
         autoWasm: true,
@@ -117,13 +120,13 @@ export default {
         debug: false,
         decoder: "static/js/jessibuca/decoder.js",
         forceNoOffscreen: false,
-        hasAudio: typeof (this.hasAudio) == "undefined" ? true : this.hasAudio,
+        hasAudio: hevc ? false : (typeof (this.hasAudio) == "undefined" ? true : this.hasAudio),
         heartTimeout: 5,
         heartTimeoutReplay: true,
         heartTimeoutReplayTimes: 3,
         hiddenAutoPause: false,
         hotKey: true,
-        isFlv: false,
+        isFlv: flv,
         isFullResize: false,
         isNotMute: this.isNotMute,
         isResize: false,
@@ -145,7 +148,8 @@ export default {
         showBandwidth: false,
         supportDblclickFullscreen: false,
         timeout: 10,
-        useMSE: !isFirefox,
+        // Chrome MSE 不能解 H.265，会有码率但画面全黑。HEVC 改走 WASM。
+        useMSE: hevc ? false : !isFirefox,
         useWCS: false,
         useWebFullScreen: true,
         videoBuffer: 0.1,
