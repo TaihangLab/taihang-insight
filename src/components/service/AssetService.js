@@ -209,6 +209,23 @@ export const assetAPI = {
   updatePointOrg(pointId, orgId) {
     return assetAxios.put(`/asset/points/${pointId}/org`, { orgId }).then(unwrap);
   },
+  /** 建议下一个摄像仪编码（建点表单预填，可改） */
+  fetchNextCameraCode() {
+    return assetAxios.get('/asset/points/next-camera-code').then(unwrap);
+  },
+  /** 保存点位煤矿对接信息（摄像仪编码、自动同步、运输人数） */
+  updatePointCameraCode(pointId, data) {
+    return assetAxios.put(`/asset/points/${pointId}/camera-code`, {
+      cameraCode: data.cameraCode || '',
+      mineSyncEnabled: data.mineSyncEnabled !== false,
+      minePositionType: data.minePositionType || '',
+      minePositionDesc: data.minePositionDesc || '',
+      mineAnalysisType: data.mineAnalysisType || '',
+      mine_position_code: data.mine_position_code || '',
+      mine_position_name: data.mine_position_name || '',
+      mine_direction: data.mine_direction || '',
+    }).then(unwrap);
+  },
   /** 编辑拉流虚拟点位的视频流地址 */
   updatePointStream(pointId, data) {
     return assetAxios.put(`/asset/points/${pointId}/stream`, {
