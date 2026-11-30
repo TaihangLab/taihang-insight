@@ -127,6 +127,34 @@ export const assetAPI = {
   deleteDevice(id) {
     return assetAxios.delete(`/asset/devices/${id}`).then(unwrap);
   },
+  /** 导出设备接入配置 CSV（或空模板）。文件含密码和流地址。 */
+  exportDevices(template = false) {
+    return assetAxios.get('/asset/devices/export', {
+      params: { template: template ? true : false },
+      responseType: 'blob',
+      timeout: 60000,
+    }).then((res) => {
+      const blob = res.data;
+      const filename = template ? 'devices_template.csv' : 'devices.csv';
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    });
+  },
+  /** 上传 CSV，批量接入国标 / ONVIF / 拉流摄像机 */
+  importDevices(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return assetAxios.post('/asset/devices/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 600000,
+    }).then(unwrap);
+  },
   fetchPoints(params) {
     return assetAxios.get('/asset/points', {
       params: {
