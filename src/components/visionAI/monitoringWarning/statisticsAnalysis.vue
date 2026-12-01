@@ -524,7 +524,7 @@ export default {
       </div>
 
       <div class="page-title">
-        <span>AI视觉分析预警统计分析</span>
+        <span>视频AI识别预警统计分析</span>
       </div>
 
       <div class="action-buttons">

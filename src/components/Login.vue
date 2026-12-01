@@ -27,11 +27,9 @@
           <div class="title-container">
             <div class="brand-name">
               <img src="/static/logo.png" alt="logo" class="brand-logo">
-              <span class="brand-group">慧眼</span>
             </div>
             <div class="title-right">
-              <h1 class="platform-title">AI视觉分析平台</h1>
-              <p class="platform-subtitle"><span class="subtitle-highlight">洞察万象，识图于微</span></p>
+              <h1 class="platform-title">视频AI识别平台</h1>
             </div>
           </div>
         </div>
