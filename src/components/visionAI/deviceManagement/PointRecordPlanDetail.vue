@@ -358,11 +358,14 @@ export default {
         cancelButtonText: '取消',
       }).then(async () => {
         try {
-          await assetAPI.deleteRecordings(ids);
-          this.clips = this.clips.filter((c) => ids.indexOf(c.id) < 0);
+          const result = await assetAPI.deleteRecordings(ids);
+          const count = result && result.deleted != null ? result.deleted : ids.length;
           this.selectAll = false;
-          this.$message.success('已删除 ' + ids.length + ' 个录像文件');
+          await this.reloadClips();
+          this.$message.success('已删除 ' + count + ' 个录像文件');
         } catch (e) {
+          this.selectAll = false;
+          await this.reloadClips();
           this.$message.error(e.message || '删除失败');
         }
       }).catch(() => {});

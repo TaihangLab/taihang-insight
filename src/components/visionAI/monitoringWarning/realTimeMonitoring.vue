@@ -3104,36 +3104,14 @@ export default {
         const task = this.getSelectedTask(index)
         const taskId = task && task.task_id
         if (taskId == null || taskId === '') continue
-        if (this.isKuangCountTask(task) || this.isGuanlongCountTask(task)) {
-          jobs.push(
-            realtimeDetectionAPI.getDetectionResult(taskId).then(response => {
-              const data = response && response.data && response.data.data
-              if (!data) return
-              if ((data.enter_count == null || data.enter_count === '') && (data.leave_count == null || data.leave_count === '')) return
-              const enter = data.enter_count == null || data.enter_count === '' ? 0 : data.enter_count
-              const leave = data.leave_count == null || data.leave_count === '' ? 0 : data.leave_count
-              updates[index] = '进入人数：' + enter + '<br>离开人数：' + leave
-            }).catch(() => {})
-          )
-        } else if (this.isPersonCountTask(task)) {
-          jobs.push(
-            realtimeDetectionAPI.getDetectionResult(taskId).then(response => {
-              const data = response && response.data && response.data.data
-              if (!data) return
-              if (data.enter_count == null || data.enter_count === '') return
-              const outbound = String(data.gate_direction || '').toUpperCase() === 'OUT'
-              updates[index] = (outbound ? '出井人数：' : '入井人数：') + data.enter_count
-            }).catch(() => {})
-          )
-        } else if (this.isPresenceCountTask(task)) {
-          jobs.push(
-            realtimeDetectionAPI.getDetectionResult(taskId).then(response => {
-              const data = response && response.data && response.data.data
-              if (!data || data.current_person_count == null || data.current_person_count === '') return
-              updates[index] = '当前画面人数：' + data.current_person_count
-            }).catch(() => {})
-          )
-        } else if (this.isTailgatingTask(task)) {
+        // 人数已经画在识别画面上。页面再盖一层会叠成大小两套字。
+        if (
+          this.isKuangCountTask(task)
+          || this.isGuanlongCountTask(task)
+          || this.isPersonCountTask(task)
+          || this.isPresenceCountTask(task)
+        ) continue
+        if (this.isTailgatingTask(task)) {
           jobs.push(
             realtimeDetectionAPI.getDetectionResult(taskId).then(response => {
               const data = response && response.data && response.data.data
