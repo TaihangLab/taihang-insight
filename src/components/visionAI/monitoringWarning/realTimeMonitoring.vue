@@ -885,23 +885,30 @@ export default {
     },
     onRtcError(idx) {
       if (this.playProtocol[idx] !== 'webrtc') return
-      const raw = this.rawVideoUrl[idx]
+      const task = this.getSelectedTask(idx)
+      const play = task && task.result_stream
+      const urls = this.resultStreamUrls(play || {})
       const current = this.videoUrl[idx]
-      // 画框流还没就绪或 WebRTC 失败时，回到原画面（H.265 已优先 FLV）。
-      if (raw && current && current !== raw) {
-        this.$set(this.resultRetryAt, idx, Date.now() + 4000)
-        this.applyCameraPlay(idx)
+      const onResult = !!(urls.rtcUrl && current === urls.rtcUrl)
+      // 识别流 WebRTC 失败时改播这条识别流自己的 FLV，黄字和框还在。
+      // 只有没有识别流时，才回到摄像头原画面。
+      if (onResult && urls.flvUrl) {
+        this.$set(this.rtcFailed, idx, true)
+        this.$set(this.playProtocol, idx, 'flv')
+        this.$set(this.flvFallbackUrl, idx, urls.flvUrl)
+        this.setPlayUrl(urls.flvUrl, idx)
         return
       }
       if (this.rtcFailed[idx]) return
       const flv = this.flvFallbackUrl[idx] || this.rawFlvFallbackUrl[idx]
       this.$set(this.rtcFailed, idx, true)
-      if (flv) {
-        console.warn('WebRTC 播放失败，回退 HTTP-FLV', idx)
+      if (flv && (!this.rawFlvFallbackUrl[idx] || flv !== this.rawFlvFallbackUrl[idx] || onResult)) {
+        console.warn('WebRTC 播放失败，回退识别流 HTTP-FLV', idx)
         this.$set(this.playProtocol, idx, 'flv')
         this.setPlayUrl(flv, idx)
         return
       }
+      const raw = this.rawVideoUrl[idx]
       if (raw && current !== raw) {
         this.applyCameraPlay(idx)
         return
@@ -3214,10 +3221,24 @@ export default {
       const task = this.getSelectedTask(index)
       const play = task && task.result_stream
       if (play && play.enabled) {
-        const { rtcUrl } = this.resultStreamUrls(play)
+        const { rtcUrl, flvUrl } = this.resultStreamUrls(play)
+        if (this.rtcFailed[index] && flvUrl) {
+          if (this.videoUrl[index] === flvUrl && this.playProtocol[index] === 'flv') return
+          this.$set(this.playProtocol, index, 'flv')
+          this.$set(this.flvFallbackUrl, index, flvUrl)
+          this.setPlayUrl(flvUrl, index)
+          return
+        }
         if (rtcUrl) {
           const waitUntil = this.resultRetryAt[index] || 0
           if (Date.now() < waitUntil) {
+            if (flvUrl) {
+              if (this.videoUrl[index] === flvUrl && this.playProtocol[index] === 'flv') return
+              this.$set(this.playProtocol, index, 'flv')
+              this.$set(this.flvFallbackUrl, index, flvUrl)
+              this.setPlayUrl(flvUrl, index)
+              return
+            }
             const raw = this.rawVideoUrl[index]
             const rawProtocol = this.rawPlayProtocol[index] || 'webrtc'
             if (raw && this.videoUrl[index] === raw && this.playProtocol[index] === rawProtocol) return
@@ -3226,6 +3247,13 @@ export default {
           }
           if (this.videoUrl[index] === rtcUrl && this.playProtocol[index] === 'webrtc') return
           this.applyResultStreamPlay(index)
+          return
+        }
+        if (flvUrl) {
+          if (this.videoUrl[index] === flvUrl && this.playProtocol[index] === 'flv') return
+          this.$set(this.playProtocol, index, 'flv')
+          this.$set(this.flvFallbackUrl, index, flvUrl)
+          this.setPlayUrl(flvUrl, index)
           return
         }
       }
