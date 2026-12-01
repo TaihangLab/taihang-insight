@@ -9,11 +9,28 @@
           <h2 class="asset-page-title">设备接入</h2>
         </div>
         <p class="asset-page-desc">
-           接入 GB28181 国标、RTSP/RTMP 拉流或 ONVIF 摄像机；接入后可自动建点，供 AI 任务与实时监控使用。
-          多通道设备显示通道在线汇总；RTSP 拉流可查看源状态（与点位管理一致）。
+          接入 GB28181 国标、RTSP/RTMP 拉流或 ONVIF 摄像机；接入后可自动建点，供 AI 任务与实时监控使用。
+          可将已配置摄像机导出为 CSV，或从 CSV 批量导入。多通道设备显示通道在线汇总。
         </p>
       </div>
       <div class="asset-page-header__actions">
+        <el-dropdown trigger="click" :disabled="csvBusy" @command="onDeviceCsvCommand">
+          <el-button size="small" icon="el-icon-document" :loading="csvBusy">
+            导入 / 导出<i class="el-icon-arrow-down el-icon--right" />
+          </el-button>
+          <el-dropdown-menu slot="dropdown">
+            <el-dropdown-item command="export">导出摄像头</el-dropdown-item>
+            <el-dropdown-item command="template">下载导入模板</el-dropdown-item>
+            <el-dropdown-item divided command="import">从 CSV 导入</el-dropdown-item>
+          </el-dropdown-menu>
+        </el-dropdown>
+        <input
+          ref="deviceCsvInput"
+          type="file"
+          accept=".csv,text/csv"
+          style="display:none"
+          @change="onDeviceCsvSelected"
+        />
         <el-button icon="el-icon-info" size="small" @click="showGbInfo = true">国标接入信息</el-button>
         <el-button icon="el-icon-search" size="small" @click="openOnvifDiscover">ONVIF 扫描</el-button>
         <el-button type="primary" icon="el-icon-plus" size="small" @click="showAdd = true">添加设备</el-button>
@@ -128,6 +145,7 @@
                 description="可通过 GB28181 国标、ONVIF 扫描或 RTSP 拉流接入摄像机"
               >
                 <el-button type="primary" size="small" icon="el-icon-plus" @click="showAdd = true">添加设备</el-button>
+                <el-button size="small" icon="el-icon-upload2" @click="onDeviceCsvCommand('import')">从 CSV 导入</el-button>
                 <el-button size="small" icon="el-icon-search" @click="openOnvifDiscover">ONVIF 扫描</el-button>
               </asset-empty-state>
             </template>
@@ -443,6 +461,7 @@ export default {
     return {
       loading: false,
       submitting: false,
+      csvBusy: false,
       gbInfoLoading: false,
       list: [],
       statsList: [],
@@ -866,6 +885,55 @@ export default {
           this.load();
         })
         .catch(() => {});
+    },
+    onDeviceCsvCommand(cmd) {
+      if (cmd === 'export') this.handleExportDevices(false);
+      else if (cmd === 'template') this.handleExportDevices(true);
+      else if (cmd === 'import') this.$refs.deviceCsvInput && this.$refs.deviceCsvInput.click();
+    },
+    async handleExportDevices(template = false) {
+      this.csvBusy = true;
+      try {
+        await assetAPI.exportDevices(!!template);
+        this.$message.success(template ? '模板已下载' : '导出成功。文件含密码和流地址，请妥善保管');
+      } catch (e) {
+        this.$message.error(e.message || '导出失败');
+      } finally {
+        this.csvBusy = false;
+      }
+    },
+    async onDeviceCsvSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      this.csvBusy = true;
+      try {
+        const result = await assetAPI.importDevices(file);
+        const success = result.success || 0;
+        const failed = result.failed || 0;
+        const warnings = result.warnings || [];
+        let msg = `导入完成：成功 ${success} 条，失败 ${failed} 条`;
+        if (warnings.length) {
+          msg += `；${warnings.slice(0, 3).join('；')}`;
+        }
+        if (failed > 0) {
+          const errLines = (result.errors || [])
+            .slice(0, 8)
+            .map((x) => `第${x.row}行 ${x.name || ''}：${x.msg}`)
+            .join('<br/>');
+          this.$alert(msg + (errLines ? '<br/><br/>' + errLines : ''), '导入结果', {
+            dangerouslyUseHTMLString: true,
+            type: success > 0 ? 'warning' : 'error',
+          });
+        } else {
+          this.$message.success(msg);
+        }
+        this.load();
+      } catch (err) {
+        this.$message.error(err.message || '导入失败');
+      } finally {
+        this.csvBusy = false;
+      }
     },
   },
 };

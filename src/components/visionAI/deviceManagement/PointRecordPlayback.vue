@@ -55,25 +55,24 @@
                   </div>
                   <video
                     v-if="activeClip"
-                    :key="activeClip.realUrl || activeClip.url"
+                    :key="activeClip.id"
                     ref="player"
                     class="playback-video"
                     :src="activeClip.url"
                     :muted="muted"
                     preload="auto"
-                    @loadeddata="onFrame"
+                    @loadedmetadata="onLoaded"
                     @timeupdate="onTimeUpdate"
                     @ended="onEnded"
-                    @error="onVideoError"
                     @play="playing = true"
                     @pause="playing = false"
                     @click="togglePlay"
                   />
-                  <div v-if="pointId && (loading || (activeClip && !frameReady))" class="no-signal loading-mask">
+                  <div v-if="pointId && loading" class="no-signal loading-mask">
                     <i class="el-icon-loading"></i>
-                    <div>{{ playError || '正在加载录像...' }}</div>
+                    <div>正在加载录像...</div>
                   </div>
-                  <div v-if="activeClip && frameReady" class="player-tag" @click.stop="muted = !muted">
+                  <div v-if="activeClip" class="player-tag" @click.stop="muted = !muted">
                     {{ muted ? '静音' : '有声' }}
                   </div>
                 </div>
@@ -118,8 +117,6 @@ import {
   nearestClip,
 } from './recordPlaybackStore.js';
 
-var CHUNK_SEC = 8;
-
 export default {
   name: 'PointRecordPlayback',
   components: { OrgPointTree, PlaybackTimeline },
@@ -136,11 +133,7 @@ export default {
       clips: [],
       activeClip: null,
       pendingOffsetSec: 0,
-      playFromSec: 0,
       seeking: false,
-      frameReady: false,
-      playError: '',
-      prefetch: null,
     };
   },
   watch: {
@@ -171,7 +164,7 @@ export default {
     },
     headerStatus() {
       if (!this.pointId) return '未选择';
-      if (this.loading || (this.activeClip && !this.frameReady)) return '加载中';
+      if (this.loading) return '加载中';
       if (this.activeClip) return this.playing ? '回放中' : '已暂停';
       return '无录像';
     },
@@ -277,66 +270,18 @@ export default {
       }
       this.openClip(clip, (next - clip.startMs) / 1000);
     },
-    mediaBase(clip) {
-      const raw = (clip && (clip.mediaBase || clip.url)) || '';
-      if (String(raw).indexOf('blob:') === 0) return '';
-      return String(raw).split('?')[0];
-    },
-    chunkUrl(base, ss) {
-      return base + '?ss=' + Number(ss).toFixed(1) + '&dur=' + CHUNK_SEC;
-    },
-    revokeBlob(url) {
-      if (url && String(url).indexOf('blob:') === 0) URL.revokeObjectURL(url);
-    },
-    clearPrefetch() {
-      if (this.prefetch && this.prefetch.blobUrl) this.revokeBlob(this.prefetch.blobUrl);
-      this.prefetch = null;
-    },
-    armPrefetch(base, ss, clip) {
-      const nextSs = ss + CHUNK_SEC;
-      const clipDur = (clip.endMs - clip.startMs) / 1000;
-      if (nextSs >= clipDur - 0.3) {
-        this.clearPrefetch();
-        return;
-      }
-      const realUrl = this.chunkUrl(base, nextSs);
-      if (this.prefetch && this.prefetch.realUrl === realUrl) return;
-      this.clearPrefetch();
-      const token = {};
-      this.prefetch = { realUrl: realUrl, blobUrl: '', token: token };
-      const self = this;
-      fetch(realUrl).then(function (res) {
-        if (!res.ok) throw new Error('prefetch failed');
-        return res.blob();
-      }).then(function (blob) {
-        if (!self.prefetch || self.prefetch.token !== token) return;
-        self.prefetch.blobUrl = URL.createObjectURL(blob);
-      }).catch(function () {});
-    },
     openClip(clip, offsetSec) {
-      const ss = Math.max(Number(offsetSec) || 0, 0);
-      const base = this.mediaBase(clip);
-      if (!base) return;
-      const src = this.chunkUrl(base, ss);
-      this.playFromSec = ss;
-      this.pendingOffsetSec = 0;
-      this.playError = '';
+      this.pendingOffsetSec = Math.max(offsetSec || 0, 0);
       this.seeking = true;
-      const same = this.activeClip && this.activeClip.id === clip.id && this.activeClip.realUrl === src;
-      if (same) {
-        this.frameReady = true;
+      if (!this.activeClip || this.activeClip.id !== clip.id) {
+        this.activeClip = clip;
+        this.$nextTick(() => {
+          const el = this.$refs.player;
+          if (el && el.readyState >= 1) this.applySeek();
+        });
+      } else {
         this.applySeek();
-        return;
       }
-      this.frameReady = false;
-      let playUrl = src;
-      const pre = this.prefetch;
-      if (pre && pre.realUrl === src && pre.blobUrl) {
-        playUrl = pre.blobUrl;
-        this.prefetch = null;
-      }
-      if (this.activeClip) this.revokeBlob(this.activeClip.url);
-      this.activeClip = Object.assign({}, clip, { url: playUrl, realUrl: src, mediaBase: base });
     },
     applySeek() {
       const el = this.$refs.player;
@@ -344,46 +289,35 @@ export default {
         this.seeking = false;
         return;
       }
+      const duration = el.duration;
+      let t = this.pendingOffsetSec || 0;
+      if (duration && isFinite(duration)) t = Math.min(t, Math.max(duration - 0.05, 0));
+      try {
+        el.currentTime = t;
+      } catch (e) {
+        /* ignore */
+      }
       const playPromise = el.play();
       if (playPromise && playPromise.catch) playPromise.catch(function () {});
+      this.playing = true;
       this.seeking = false;
     },
-    onFrame() {
-      this.frameReady = true;
-      this.playError = '';
+    onLoaded() {
       this.applySeek();
-      if (this.activeClip) {
-        this.armPrefetch(this.mediaBase(this.activeClip), this.playFromSec, this.activeClip);
-      }
-    },
-    onVideoError() {
-      this.playError = '录像画面加载失败';
-      this.frameReady = false;
-      this.playing = false;
-      this.seeking = false;
     },
     onTimeUpdate() {
       if (this.seeking || !this.activeClip) return;
       const el = this.$refs.player;
       if (!el) return;
-      const next = this.activeClip.startMs + ((this.playFromSec || 0) + (el.currentTime || 0)) * 1000;
-      if (next >= this.activeClip.endMs - 200) {
+      const next = this.activeClip.startMs + (el.currentTime || 0) * 1000;
+      if (next >= this.activeClip.endMs) {
         this.playNextClip();
         return;
       }
       this.currentMs = next;
     },
     onEnded() {
-      if (!this.activeClip) return;
-      const el = this.$refs.player;
-      const played = (el && isFinite(el.duration) && el.duration) || CHUNK_SEC;
-      const nextSs = this.playFromSec + played;
-      const clipDur = (this.activeClip.endMs - this.activeClip.startMs) / 1000;
-      if (nextSs >= clipDur - 0.4) {
-        this.playNextClip();
-        return;
-      }
-      this.openClip(this.activeClip, nextSs);
+      this.playNextClip();
     },
     playNextClip() {
       if (!this.activeClip) return;

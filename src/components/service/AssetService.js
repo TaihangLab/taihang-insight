@@ -127,6 +127,34 @@ export const assetAPI = {
   deleteDevice(id) {
     return assetAxios.delete(`/asset/devices/${id}`).then(unwrap);
   },
+  /** 导出设备接入配置 CSV（或空模板）。文件含密码和流地址。 */
+  exportDevices(template = false) {
+    return assetAxios.get('/asset/devices/export', {
+      params: { template: template ? true : false },
+      responseType: 'blob',
+      timeout: 60000,
+    }).then((res) => {
+      const blob = res.data;
+      const filename = template ? 'devices_template.csv' : 'devices.csv';
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    });
+  },
+  /** 上传 CSV，批量接入国标 / ONVIF / 拉流摄像机 */
+  importDevices(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return assetAxios.post('/asset/devices/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 600000,
+    }).then(unwrap);
+  },
   fetchPoints(params) {
     return assetAxios.get('/asset/points', {
       params: {
@@ -208,6 +236,23 @@ export const assetAPI = {
   },
   updatePointOrg(pointId, orgId) {
     return assetAxios.put(`/asset/points/${pointId}/org`, { orgId }).then(unwrap);
+  },
+  /** 建议下一个摄像仪编码（建点表单预填，可改） */
+  fetchNextCameraCode() {
+    return assetAxios.get('/asset/points/next-camera-code').then(unwrap);
+  },
+  /** 保存点位煤矿对接信息（摄像仪编码、自动同步、运输人数） */
+  updatePointCameraCode(pointId, data) {
+    return assetAxios.put(`/asset/points/${pointId}/camera-code`, {
+      cameraCode: data.cameraCode || '',
+      mineSyncEnabled: data.mineSyncEnabled !== false,
+      minePositionType: data.minePositionType || '',
+      minePositionDesc: data.minePositionDesc || '',
+      mineAnalysisType: data.mineAnalysisType || '',
+      mine_position_code: data.mine_position_code || '',
+      mine_position_name: data.mine_position_name || '',
+      mine_direction: data.mine_direction || '',
+    }).then(unwrap);
   },
   /** 编辑拉流虚拟点位的视频流地址 */
   updatePointStream(pointId, data) {
