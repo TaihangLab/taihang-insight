@@ -62,7 +62,7 @@
               
               <div class="video-placeholder" :data-timestamp="currentDateTime" :data-camera="formatCameraName(index)">
                     <div v-if="!videoUrl[index-1]" class="no-signal">
-                      <i :class="videoTip[index-1] ? 'el-icon-loading' : 'el-icon-video-camera-solid'"></i>
+                      <i :class="tipIsPending(videoTip[index-1]) ? 'el-icon-loading' : 'el-icon-video-camera-solid'"></i>
                       <div>{{ videoTip[index-1] ? videoTip[index-1] : "无信号" }}</div>
                     </div>
                     <div v-else class="video-player-wrapper">
@@ -129,7 +129,7 @@
               
               <div class="video-placeholder" :data-timestamp="currentDateTime" :data-camera="formatCameraName(index)">
                     <div v-if="!videoUrl[index-1]" class="no-signal">
-                      <i :class="videoTip[index-1] ? 'el-icon-loading' : 'el-icon-video-camera-solid'"></i>
+                      <i :class="tipIsPending(videoTip[index-1]) ? 'el-icon-loading' : 'el-icon-video-camera-solid'"></i>
                       <div>{{ videoTip[index-1] ? videoTip[index-1] : "无信号" }}</div>
                     </div>
                     <div v-else class="video-player-wrapper">
@@ -911,6 +911,10 @@ export default {
     },
     setPlayUrl(url, idx) {
       this.$set(this.videoUrl, idx, url);
+    },
+    tipIsPending(tip) {
+      if (!tip) return false
+      return tip.indexOf('失败') === -1 && tip.indexOf('未在') === -1
     },
     // 设备树点击事件
     treeNodeClickEvent(data) {
@@ -3200,6 +3204,13 @@ export default {
       this.setPlayUrl(flvUrl, index)
     },
     playSelectedResultStream(index) {
+      const tasks = this.getAvailableTasksForIndex(index)
+      const alive = (tasks || []).filter(t => t && t.is_running === true)
+      if ((tasks || []).length && !alive.length) {
+        this.$set(this.videoTip, index, '任务未在 Worker 运行 / 采集启动失败')
+        this.setPlayUrl('', index)
+        return
+      }
       const task = this.getSelectedTask(index)
       const play = task && task.result_stream
       if (play && play.enabled) {
@@ -3517,7 +3528,7 @@ export default {
             if (this.selectedAITasks[index] && !dbList.some(t => String(t.task_id) === String(this.selectedAITasks[index]))) {
               this.$set(this.selectedAITasks, index, null)
             }
-            this.applyCameraPlay(index)
+            this.playSelectedResultStream(index)
           })
           return
         }

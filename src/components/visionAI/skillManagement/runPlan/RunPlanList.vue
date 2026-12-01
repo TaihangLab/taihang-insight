@@ -417,13 +417,19 @@
               </el-tooltip>
             </template>
             <template slot-scope="{ row }">
-              <span :class="{ 'warn-text': row.enabled && countRunningTasks(row.plan_id) === 0 }">
-                {{ countRunningTasks(row.plan_id) }}
+              <span :class="{ 'warn-text': row.enabled && countRunningTasks(row) === 0 }">
+                {{ formatRunningCount(row) }}
               </span>
               <span class="dim-text"> / {{ row.task_count != null ? row.task_count : row.point_count }}</span>
               <el-tooltip
-                v-if="row.enabled && countRunningTasks(row.plan_id) === 0"
-                content="计划已启用但没有运行中的任务，可能启动失败或视频流异常"
+                v-if="row.worker_available === false"
+                :content="row.worker_stale ? 'Worker 暂不可用，数字为上次探测' : 'Worker 暂不可用，进程存活未知'"
+                placement="top">
+                <i class="el-icon-warning-outline warn-text"></i>
+              </el-tooltip>
+              <el-tooltip
+                v-else-if="row.enabled && countRunningTasks(row) === 0"
+                content="计划已启用但没有存活的任务进程，可能启动失败或视频流异常"
                 placement="top">
                 <i class="el-icon-warning-outline warn-text"></i>
               </el-tooltip>
@@ -711,7 +717,7 @@ export default {
         g.plan_count++;
         if (p.enabled) g.enabled_count++;
         g.plan_ids.push(p.plan_id);
-        g.running_count += this.countRunningTasks(p.plan_id);
+        g.running_count += this.countRunningTasks(p) || 0;
       });
       let list = Object.values(map);
       const kw = (this.filters.keyword || '').trim().toLowerCase();
@@ -744,7 +750,7 @@ export default {
           g.plan_count++;
           if (p.enabled) g.enabled_count++;
           g.plan_ids.push(p.plan_id);
-          g.running_count += this.countRunningTasks(p.plan_id);
+          g.running_count += this.countRunningTasks(p) || 0;
         });
       });
       let list = Object.values(map).map(r => ({
@@ -897,8 +903,24 @@ export default {
         this.organizations = [];
       }
     },
-    countRunningTasks(planId) {
-      return this.allTasks.filter(t => t.plan_id === planId && t.status).length;
+    countRunningTasks(planOrId) {
+      const row = planOrId && typeof planOrId === 'object' ? planOrId : null;
+      const planId = row ? row.plan_id : planOrId;
+      if (row && row.running_count != null && row.running_count !== '') {
+        return Number(row.running_count);
+      }
+      if (row && row.worker_available === false) return null;
+      const tasks = this.allTasks.filter(t => t.plan_id === planId);
+      if (tasks.some(t => Object.prototype.hasOwnProperty.call(t, 'process_alive') && t.process_alive !== null && t.process_alive !== undefined)) {
+        return tasks.filter(t => t.process_alive === true).length;
+      }
+      return tasks.filter(t => t.status).length;
+    },
+    formatRunningCount(row) {
+      const n = this.countRunningTasks(row);
+      if (n == null) return '未知';
+      if (row && row.worker_available === false && row.worker_stale) return `${n}?`;
+      return n;
     },
     buildPlanParams() {
       const p = { page: this.page, limit: this.limit };

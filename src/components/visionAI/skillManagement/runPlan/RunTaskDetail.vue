@@ -7,7 +7,7 @@
         <span class="page-header__title">运行任务详情（{{ taskId }}）</span>
         <span v-if="task" class="status-pill" :class="task.status ? 'is-running' : 'is-stopped'">
           <el-switch v-model="task.status" @change="toggleEnabled"></el-switch>
-          <span>{{ task.status ? '运行中' : '已停止' }}</span>
+          <span>{{ taskProcessText }}</span>
         </span>
       </div>
       <div class="page-header__right">
@@ -35,7 +35,7 @@
                 <span class="info-label">任务状态</span>
                 <span class="info-value">
                   <el-switch v-model="task.status" @change="toggleEnabled"></el-switch>
-                  <span class="status-text">{{ task.status ? '运行中' : '已停止' }}</span>
+                  <span class="status-text">{{ taskProcessText }}</span>
                 </span>
               </div>
               <div class="info-item">
@@ -263,6 +263,15 @@ export default {
   computed: {
     taskId() {
       return this.$route.params.taskId;
+    },
+    taskProcessText() {
+      const task = this.task;
+      if (!task) return '';
+      if (!task.status) return '已停止';
+      if (task.worker_available === false && task.process_alive == null) return '状态未知';
+      if (task.process_alive === true) return '运行中';
+      if (task.worker_available === false && task.worker_stale) return '上次为未运行';
+      return '已启用';
     },
     frameText() {
       if (this.task && this.task.frame_extraction) {
