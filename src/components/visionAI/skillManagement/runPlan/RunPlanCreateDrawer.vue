@@ -835,6 +835,7 @@ const DEFAULT_LINE_DRAW_FIELDS = [
 /** 与后端 TrackerService.TRACKING_ALGORITHMS 保持一致 */
 const TRACKING_ALGORITHM_OPTIONS = [
   { value: 'sort', label: 'SORT' },
+  { value: 'linecross', label: '过线跟踪' },
   { value: 'bytetrack', label: 'ByteTrack' },
   { value: 'botsort', label: 'BoT-SORT' },
   { value: 'ocsort', label: 'OC-SORT' },
