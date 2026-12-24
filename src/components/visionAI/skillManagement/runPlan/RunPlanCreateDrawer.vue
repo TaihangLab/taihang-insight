@@ -77,13 +77,13 @@
                   <div class="ps-list" v-loading="modelOptionsLoading">
                     <div
                       v-for="m in availableModelOptions"
-                      :key="m.name"
+                      :key="m.name + '-' + (m.version || '')"
                       class="ps-item org-item"
-                      :class="{ disabled: isView || isModelSelected(m.name) }"
-                      @click="!isView && !isModelSelected(m.name) && addRequiredModel(m.name)">
+                      :class="{ disabled: isView || isModelSelected(m) }"
+                      @click="!isView && !isModelSelected(m) && addRequiredModel(m)">
                       <i class="el-icon-cpu"></i>
                       <span class="org-name" :title="modelOptionLabel(m)">{{ modelOptionLabel(m) }}</span>
-                      <span v-if="isModelSelected(m.name)" class="org-count">已选</span>
+                      <span v-if="isModelSelected(m)" class="org-count">已选</span>
                     </div>
                     <div v-if="!modelOptionsLoading && !availableModelOptions.length" class="empty-tip-sm">
                       {{ modelFilterQuery ? '无匹配模型' : '暂无可用模型' }}
@@ -104,7 +104,7 @@
                       <div class="selected-item__main">
                         <span class="selected-item__name">
                           <span class="model-order-badge">{{ idx + 1 }}</span>
-                          {{ name }}
+                          {{ selectedModelLabel(name, idx) }}
                         </span>
                         <span v-if="skillDefaultModels[idx]" class="selected-item__status">
                           对应默认：{{ skillDefaultModels[idx] }}
@@ -899,6 +899,7 @@ function defaultForm() {
     },
     skill_params: {},
     required_models: [],
+    required_model_versions: [],
     tracking_algorithm: '',
     alert_name: '',
     alert_level: '',
@@ -1231,6 +1232,7 @@ export default {
           required_models: Array.isArray(p.required_models)
             ? p.required_models.map(n => String(n || '').trim()).filter(Boolean)
             : [],
+          required_model_versions: [],
           tracking_algorithm: (p.skill_params && p.skill_params.tracking_algorithm)
             ? String(p.skill_params.tracking_algorithm)
             : '',
@@ -1444,6 +1446,7 @@ export default {
         this.form.skill_class_id = s.skill_class_id;
         this.form.llm_skill_id = '';
         this.form.required_models = [];
+        this.form.required_model_versions = [];
         this.form.tracking_algorithm = '';
         this.loadSkillParams(s.skill_class_id, false);
       }
@@ -1454,6 +1457,7 @@ export default {
       this.skillSupportsTracking = false;
       this.skillDefaultTrackingAlgorithm = 'sort';
       this.form.required_models = [];
+      this.form.required_model_versions = [];
       this.form.tracking_algorithm = '';
       this.modelFilterQuery = '';
     },
@@ -1486,23 +1490,50 @@ export default {
       const ver = m.version != null && m.version !== '' ? String(m.version) : '';
       return ver ? `${m.name}/V${ver}` : m.name;
     },
-    isModelSelected(name) {
-      const n = String(name || '').trim();
-      return !!(n && (this.form.required_models || []).includes(n));
+    modelVersionText(version) {
+      return version != null && version !== '' ? String(version).trim() : '';
     },
-    addRequiredModel(name) {
+    modelVersionOf(name) {
       const n = String(name || '').trim();
+      const hit = (this.modelOptions || []).find(m => m && m.name === n);
+      return hit ? this.modelVersionText(hit.version) : '';
+    },
+    selectedModelLabel(name, idx) {
+      const ver = this.modelVersionText((this.form.required_model_versions || [])[idx])
+        || this.modelVersionOf(name);
+      return ver ? `${name}/V${ver}` : name;
+    },
+    isModelSelected(model) {
+      const name = String((model && model.name) || model || '').trim();
+      if (!name) return false;
+      const version = model && typeof model === 'object' ? this.modelVersionText(model.version) : '';
+      return (this.form.required_models || []).some((selected, idx) => {
+        if (selected !== name) return false;
+        if (!version) return true;
+        const selectedVersion = this.modelVersionText((this.form.required_model_versions || [])[idx])
+          || this.modelVersionOf(selected);
+        return !selectedVersion || selectedVersion === version;
+      });
+    },
+    addRequiredModel(model) {
+      const item = model && typeof model === 'object' ? model : { name: model, version: '' };
+      const n = String(item.name || '').trim();
       if (!n || this.isView) return;
-      if (this.isModelSelected(n)) {
+      if (this.isModelSelected(item)) {
         this.$message.info('该模型已在已选列表中，请调整顺序或先移除');
         return;
       }
       this.form.required_models.push(n);
+      if (!Array.isArray(this.form.required_model_versions)) this.form.required_model_versions = [];
+      this.form.required_model_versions.push(this.modelVersionText(item.version) || this.modelVersionOf(n));
     },
     removeRequiredModel(index) {
       if (this.isView) return;
       if (index < 0 || index >= this.form.required_models.length) return;
       this.form.required_models.splice(index, 1);
+      if (Array.isArray(this.form.required_model_versions)) {
+        this.form.required_model_versions.splice(index, 1);
+      }
     },
     moveRequiredModel(index, delta) {
       if (this.isView) return;
@@ -1512,22 +1543,60 @@ export default {
       const tmp = list[index];
       this.$set(list, index, list[target]);
       this.$set(list, target, tmp);
+      const versions = this.form.required_model_versions || [];
+      const versionTmp = versions[index];
+      this.$set(versions, index, versions[target]);
+      this.$set(versions, target, versionTmp);
     },
     clearRequiredModels() {
       if (this.isView) return;
       this.form.required_models = [];
+      this.form.required_model_versions = [];
     },
-    /** 与技能默认完全一致时不写覆盖，子任务沿用 DEFAULT_CONFIG */
+    syncRequiredModelVersions(keepExisting) {
+      const names = this.form.required_models || [];
+      const saved = this.modelVersionText(this.form.skill_params && this.form.skill_params.model_version);
+      const current = this.form.required_model_versions || [];
+      this.form.required_model_versions = names.map((name, idx) => {
+        const listed = this.modelVersionOf(name);
+        if (listed) return listed;
+        if (keepExisting && this.modelVersionText(current[idx])) return this.modelVersionText(current[idx]);
+        if (idx === 0 && saved) return saved;
+        return '';
+      });
+    },
+    applySelectedModelVersion() {
+      const names = this.form.required_models || [];
+      if (!names.length) return;
+      const ver = this.modelVersionText((this.form.required_model_versions || [])[0])
+        || this.modelVersionOf(names[0]);
+      if (!ver) return;
+      if (!this.form.skill_params || typeof this.form.skill_params !== 'object') {
+        this.form.skill_params = {};
+      }
+      this.$set(this.form.skill_params, 'model_version', ver);
+    },
+    /** 模型名与技能默认一致时仍保存版本；名字也一致且版本未改时不写模型覆盖 */
     normalizeRequiredModelsForSave() {
       const selected = (this.form.required_models || [])
         .map(n => String(n || '').trim())
         .filter(Boolean);
       if (!selected.length) return [];
       const defaults = this.skillDefaultModels || [];
+      const versions = this.form.required_model_versions || [];
+      const defaultVersion = this.modelVersionText(
+        this.form.skill_params && this.form.skill_params.model_version
+      );
+      const versionsMatchDefault = selected.every((name, i) => {
+        const selectedVersion = this.modelVersionText(versions[i]) || this.modelVersionOf(name);
+        const fallback = i === 0 ? defaultVersion : this.modelVersionOf(name);
+        return !selectedVersion || !fallback || selectedVersion === fallback;
+      });
       if (
         defaults.length
         && selected.length === defaults.length
         && selected.every((n, i) => n === defaults[i])
+        && versionsMatchDefault
       ) {
         return [];
       }
@@ -1567,6 +1636,7 @@ export default {
           if (page > 200) break;
         }
         this.modelOptions = collected;
+        this.syncRequiredModelVersions(true);
       } catch (e) {
         console.warn('加载模型列表失败', e);
       } finally {
@@ -1591,7 +1661,9 @@ export default {
       // 编辑回填已有覆盖时保留；新建或无覆盖时用技能默认顺序预填展示
       if (!keepSelection || !(this.form.required_models || []).length) {
         this.form.required_models = names.slice();
+        this.form.required_model_versions = [];
       }
+      this.syncRequiredModelVersions(!!keepSelection);
       this.ensureModelOptions();
       this.applySkillTrackingConfig(detail, !!keepSelection);
     },
@@ -2111,7 +2183,10 @@ export default {
           }))
         },
         frame_extraction: this.form.frame_extraction,
-        skill_params: this.pickCurrentSkillParams(),
+        skill_params: (() => {
+          if (this.form.skill_kind !== 'llm') this.applySelectedModelVersion();
+          return this.pickCurrentSkillParams();
+        })(),
         required_models: this.form.skill_kind === 'llm' ? [] : this.normalizeRequiredModelsForSave(),
         alert_name: this.form.alert_name,
         alert_level: this.form.alert_level === '' ? 0 : this.form.alert_level,
