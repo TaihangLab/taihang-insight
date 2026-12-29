@@ -1,9 +1,9 @@
 <template>
   <div class="llm-bar">
     <span class="llm-bar-label">大模型地址</span>
-    <el-input v-model="form.base_url" size="small" class="llm-bar-url" placeholder="http://qwen38-27b.service:8356/v1" clearable />
+    <el-input v-model="form.base_url" size="small" class="llm-bar-url" placeholder="http://qwen4-35b-router.service:8356/v1" clearable />
     <span class="llm-bar-label">模型名称</span>
-    <el-input v-model="form.model" size="small" class="llm-bar-model" placeholder="Qwen3.8-27B" clearable />
+    <el-input v-model="form.model" size="small" class="llm-bar-model" placeholder="Qwen4-35B-A3B" clearable />
     <el-button type="primary" size="small" :loading="saving" @click="save">保存</el-button>
     <el-button size="small" :loading="testing" @click="testConnection">测试</el-button>
     <span v-if="testMessage" :class="testOk ? 'llm-ok' : 'llm-bad'">{{ testMessage }}</span>

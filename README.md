@@ -2,6 +2,18 @@
 
 > 一个基于Vue.js的可视化监控平台，用于展示算法推理系统的运行状态和数据统计。
 
+## 昆仑集群
+
+`kunlunxin-cluster` 分支给铜矿峪集群用。页面标题是「铜矿峪矿视觉AI平台」。算法平台菜单「视觉平台」打开 `http://172.17.44.96:18082/`。
+
+- 构建产物在镜像 `kunlun-xpu:vision-web` 里。页面和接口同源，构建时 `VISION_API_BASE` 留空。
+- `config/index.js` 读取 `VISION_API_BASE`。空字符串表示走当前页面主机。检测 WebSocket 在地址为空时用 `ws://` 或 `wss://` 拼当前主机，避免变成 `ws:///`。
+- 登录跟算法平台走。页面从 cookie `myapp_username` 读取操作人，不再单独做一套视觉登录。
+- 模型管理页有「大模型设置」。集群默认地址 `http://qwen4-35b-router.service:8356/v1`，模型 `Qwen4-35B-A3B`。
+- 前端源码仓库是本仓库。后端是 `smart_engine` 的 `kunlunxin-cluster` 分支。
+
+本机开发仍按下面「推荐开发方式」。
+
 ## 项目概述
 
 是一个大屏可视化系统，用于实时监控和展示AI算法推理引擎的各项性能指标、设备连接状态、报警事件等信息。该平台采用现代化设计风格，以蓝色科技感为主题，提供直观的数据可视化展示。
@@ -153,8 +165,10 @@
 **后端地址**（`config/index.js`）：
 
 ```javascript
-const API_BASE_URL = 'http://127.0.0.1:8000'
+const API_BASE_URL = process.env.VISION_API_BASE || ''
 ```
+
+集群构建把 `VISION_API_BASE` 留空。本机开发要连后端时，再设成 `http://127.0.0.1:8000`。
 
 访问：前端 http://localhost:8080 · API http://localhost:8000/docs · GoWVP http://localhost:15123
 
@@ -186,6 +200,12 @@ npm run build    # 生产构建
 - **设备类型统计**: 使用CSS实现的环形图，展示不同类型设备的数量
 
 ## 最近更新内容
+
+### 昆仑集群
+- 页面改为同源访问视觉 API，检测 WebSocket 使用当前主机
+- 操作人取算法平台登录 cookie
+- 模型管理页增加大模型地址设置
+- 界面换成铜矿峪矿标题和后台色
 
 ### 界面重构
 - 完全重新设计了UI界面，采用更专业的数据可视化风格
@@ -653,10 +673,10 @@ npm run build
 后端 API 根地址在 **`config/index.js`**（全局 `API_BASE_URL`，Asset/监控等模块共用）：
 
 ```javascript
-const API_BASE_URL = 'http://127.0.0.1:8000'
+const API_BASE_URL = process.env.VISION_API_BASE || ''
 ```
 
-部分旧模块在各自 Service 文件中也有 axios 实例，联调时以 `config/index.js` 为准并保持一致。
+集群页面和接口同源，这个值留空。本机开发再指向 `http://127.0.0.1:8000`。部分旧模块在各自 Service 文件中也有 axios 实例，联调时以 `config/index.js` 为准并保持一致。
 
 ### SSE连接配置
 实时预警SSE连接配置：
