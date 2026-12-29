@@ -11,9 +11,14 @@ const config = require('../../../../../config/index.js')
  * 构建检测 WebSocket URL（统一路径，使用后端配置地址）
  */
 function buildDetectionWsUrl (taskId) {
-  const backendUrl = config.API_BASE_URL
+  const backendUrl = (config.API_BASE_URL || '').trim()
+  // 页面和接口同域时不配 VISION_API_BASE。空地址不能拼成 ws:///api/...，浏览器会直接拒绝。
+  if (!backendUrl) {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    return `${proto}//${window.location.host}/api/v1/realtime-detection/ws/detection/${taskId}`
+  }
   const wsProtocol = backendUrl.startsWith('https') ? 'wss:' : 'ws:'
-  const wsHost = backendUrl.replace(/^https?:\/\//, '')
+  const wsHost = backendUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')
   return `${wsProtocol}//${wsHost}/api/v1/realtime-detection/ws/detection/${taskId}`
 }
 

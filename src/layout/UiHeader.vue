@@ -3,24 +3,21 @@
     <el-menu router
       :default-active="activeIndex"
       menu-trigger="click"
-      background-color="#001F3F"
-      text-color="#CCD6F6"
-      active-text-color="#4BD8FF"
+      background-color="#ffffff"
+      text-color="#333333"
+      active-text-color="#1A6DFF"
       mode="horizontal"
       :unique-opened="true"
       class="modern-menu">
 
       <!-- Logo区域 -->
       <div class="logo-container">
-        <img src="static/logo.png" alt="Logo" class="logo-image"/>
         <div class="logo-text-container">
           <div class="logo-brand-name">
-            <span class="brand-group">太行</span>
-            <span class="brand-dot">·</span>
-            <span class="brand-group">慧眼</span>
+            <span class="brand-group">铜矿峪矿</span>
           </div>
           <div class="logo-text-right">
-            <span class="logo-text">太行视觉AI平台</span>
+            <span class="logo-text">视觉AI平台</span>
             <span class="logo-subtitle"><span class="logo-subtitle-highlight">洞察万象，识图于微</span></span>
           </div>
         </div>
@@ -63,15 +60,11 @@
         <el-menu-item index="/skillManage/runPlan">技能运行计划</el-menu-item>
       </el-submenu>
 
-      <!-- 模型管理（含模型列表与模型工厂） -->
-      <el-submenu index="/modelManage" popper-class="modern-submenu">
-        <template slot="title">
-          <i class="el-icon-s-platform"></i>
-          <span>模型管理</span>
-        </template>
-        <el-menu-item index="/modelManage/modelList">模型列表</el-menu-item>
-        <el-menu-item index="/modelManage/modelFactory">模型工厂</el-menu-item>
-      </el-submenu>
+      <!-- 模型管理：点开就是模型目录，不再套一层列表 -->
+      <el-menu-item index="/modelManage">
+        <i class="el-icon-s-platform"></i>
+        <span>模型管理</span>
+      </el-menu-item>
 
       <!-- 可视中心菜单 -->
       <el-submenu index="/visualAI" popper-class="modern-submenu">
@@ -85,53 +78,27 @@
 
 
 
-      <!-- 用户菜单 -->
-      <el-submenu index="" class="user-menu" popper-class="modern-submenu">
-        <template slot="title">
-          <el-avatar :size="28" icon="el-icon-user" class="user-avatar"></el-avatar>
-          <span>{{ username }}</span>
-        </template>
-        <el-menu-item @click="goToProfile">
-          <i class="el-icon-user-solid"></i>
-          <span>个人中心</span>
-        </el-menu-item>
-        <el-menu-item v-if="isAdmin" @click="goToUserManage">
-          <i class="el-icon-s-custom"></i>
-          <span>用户管理</span>
-        </el-menu-item>
-        <el-menu-item v-if="isAdmin" @click="goToApiKeys">
-          <i class="el-icon-key"></i>
-          <span>开放 API</span>
-        </el-menu-item>
-        <el-menu-item v-if="isAdmin" @click="openPortainer">
-          <i class="el-icon-box"></i>
-          <span>容器管理</span>
-        </el-menu-item>
-        <el-menu-item @click="loginout">
-          <i class="el-icon-switch-button"></i>
-          <span>注销</span>
-        </el-menu-item>
-      </el-submenu>
+      <div v-if="username" class="user-menu">
+        <el-avatar :size="28" icon="el-icon-user" class="user-avatar"></el-avatar>
+        <span class="platform-user-name">{{ username }}</span>
+      </div>
     </el-menu>
   </div>
 </template>
 
 <script>
-import userService from '../components/service/UserService'
-import { openApiAPI } from '../components/service/VisionAIService'
+import { platformUserName } from '../utils/platformUser'
 import {Notification} from 'element-ui';
 
 export default {
   name: "UiHeader",
   components: {Notification},
   data() {
-    const user = userService.getUser() || {};
     const path = (this.$route && this.$route.path) || '/';
     const secondSlash = path.indexOf('/', 1);
     const activeIndex = secondSlash > 0 ? path.substring(0, secondSlash) : path;
     return {
-      username: (user.username != null ? user.username : '') || '未登录',
-      isAdmin: !!user.is_admin,
+      username: platformUserName(),
       activeIndex,
     };
   },
@@ -141,10 +108,6 @@ export default {
     }
   },
   mounted() {
-    userService.fetchMe().then((user) => {
-      this.username = user.username || this.username;
-      this.isAdmin = !!user.is_admin;
-    }).catch(() => {});
     // 添加通道管理菜单的特殊处理
     this.$nextTick(() => {
       // 获取到通道管理的菜单项
@@ -161,48 +124,6 @@ export default {
     });
   },
   methods: {
-    loginout() {
-      // 清除所有用户信息和登录状态
-      userService.clearUserInfo();
-      userService.clearLoginStatus();
-
-      this.$message({
-        showClose: true,
-        message: '已安全退出登录',
-        type: 'success'
-      });
-
-      this.$router.push('/login');
-      // 刷新页面，确保登录界面布局正常
-      setTimeout(() => {
-        window.location.reload();
-      }, 100);
-    },
-    goToProfile() {
-      this.$router.push('/systemManage/profile');
-    },
-    goToUserManage() {
-      this.$router.push('/systemManage/users');
-    },
-    goToApiKeys() {
-      this.$router.push('/systemManage/apiKeys');
-    },
-    // 新窗口打开 Portainer（地址由后端配置 PORTAINER_URL 提供；不可达时提示但仍可打开）
-    openPortainer() {
-      openApiAPI.getPortainerInfo().then((res) => {
-        const info = res.data || {};
-        if (!info.url) {
-          this.$message.warning('未配置 Portainer 地址（PORTAINER_URL）');
-          return;
-        }
-        if (!info.reachable) {
-          this.$message.warning('Portainer 暂不可达，请确认已执行 docker compose up -d portainer');
-        }
-        window.open(info.url, '_blank');
-      }).catch(() => {
-        this.$message.error('获取 Portainer 信息失败');
-      });
-    },
     openDoc() {
       console.log(process.env.BASE_API)
       window.open(!!process.env.BASE_API ? process.env.BASE_API + "/doc.html" : "/doc.html")
@@ -220,7 +141,8 @@ export default {
   width: 100%;
   padding: 0;
   margin: 0;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+  font-family: "OPPO Sans", "Source Han Sans SC", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
 /* 现代化菜单 */
@@ -233,30 +155,10 @@ export default {
   display: flex;
   align-items: center;
   height: 60px;
-  /* 保持原来的深蓝色背景 */
-  background-color: #001F3F;
+  background-color: #ffffff;
+  box-shadow: 0 1px 4px #0015292b;
   position: relative;
   overflow: hidden;
-}
-
-/* 添加科技感光效 */
-.modern-menu::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(75, 216, 255, 0.1) 50%,
-    transparent 100%);
-  animation: shimmer 8s infinite;
-}
-
-@keyframes shimmer {
-  0% { left: -100%; }
-  100% { left: 100%; }
 }
 
 /* Logo样式 */
@@ -266,23 +168,9 @@ export default {
   padding: 0 20px;
   margin-right: 20px;
   height: 60px;
-  border-right: 1px solid rgba(75, 216, 255, 0.2);
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
   position: relative;
   z-index: 2;
-  min-width: 280px;
-}
-
-.logo-image {
-  height: 36px;
-  width: auto;
-  margin-right: 10px;
-  object-fit: contain;
-  transition: all 0.3s ease;
-}
-
-.logo-container:hover .logo-image {
-  transform: scale(1.05);
-  filter: drop-shadow(0 0 10px rgba(75, 216, 255, 0.6));
 }
 
 .logo-text-container {
@@ -298,21 +186,19 @@ export default {
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  color: #4BD8FF;
-  font-size: 14px;
-  font-weight: 600;
-  text-shadow: 0 0 12px rgba(75, 216, 255, 0.6);
-  border-right: 2px solid rgba(75, 216, 255, 0.3);
-  padding-right: 8px;
-  height: 42px;
-  gap: 3px;
+  color: #333333;
+  font-size: 16px;
+  font-weight: 700;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+  padding-right: 12px;
+  height: auto;
+  gap: 0;
 }
 
 .brand-group {
-  writing-mode: vertical-lr;
-  text-orientation: upright;
-  letter-spacing: 0.5px;
-  line-height: 1;
+  letter-spacing: 1px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .brand-dot {
@@ -334,60 +220,37 @@ export default {
 }
 
 .logo-text {
-  color: #4BD8FF;
+  color: #333333;
   font-size: 18px;
-  font-weight: bold;
+  font-weight: 700;
   white-space: nowrap;
   letter-spacing: 0.5px;
-  text-shadow: 0 0 15px rgba(75, 216, 255, 0.6);
   position: relative;
   margin-bottom: 2px;
 }
 
 .logo-subtitle {
-  color: #CCD6F6;
-  font-size: 11px;
+  color: rgba(51, 51, 51, 0.55);
+  font-size: 12px;
   font-weight: 400;
   white-space: nowrap;
   letter-spacing: 0.3px;
-  text-shadow: 0 0 8px rgba(204, 214, 246, 0.4);
-  opacity: 0.8;
+  opacity: 1;
   transition: all 0.3s ease;
 }
 
 .logo-subtitle-highlight {
-  font-size: 13px;
-  font-weight: 500;
-  color: #4BD8FF;
-  text-shadow: 0 0 12px rgba(75, 216, 255, 0.6);
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(51, 51, 51, 0.55);
   opacity: 1;
 }
 
-.logo-container:hover .logo-brand-name {
-  color: #00BFFF;
-  text-shadow: 0 0 15px rgba(0, 191, 255, 0.8);
-  border-right-color: rgba(0, 191, 255, 0.6);
-}
-
-.logo-container:hover .brand-group {
-  color: #00BFFF;
-  text-shadow: 0 0 15px rgba(0, 191, 255, 0.8);
-}
-
-.logo-container:hover .brand-dot {
-  color: #FFFFFF;
-  text-shadow: 0 0 20px rgba(255, 255, 255, 0.9);
-}
-
-.logo-container:hover .logo-subtitle {
-  opacity: 1;
-  color: #4BD8FF;
-  text-shadow: 0 0 10px rgba(75, 216, 255, 0.5);
-}
-
+.logo-container:hover .logo-brand-name,
+.logo-container:hover .brand-group,
+.logo-container:hover .logo-subtitle,
 .logo-container:hover .logo-subtitle-highlight {
-  color: #00BFFF;
-  text-shadow: 0 0 15px rgba(0, 191, 255, 0.8);
+  color: #1A6DFF;
 }
 
 .logo-text::after {
@@ -397,7 +260,7 @@ export default {
   left: 0;
   width: 0;
   height: 2px;
-  background: linear-gradient(90deg, #4BD8FF, #06b6d4);
+  background: #1A6DFF;
   transition: width 0.3s ease;
 }
 
@@ -412,24 +275,23 @@ export default {
   z-index: 2;
 }
 
-.user-menu .el-submenu__title {
+.user-menu {
+  display: flex;
+  align-items: center;
+  height: 60px;
   padding: 0 20px;
-  position: relative;
-  transition: all 0.3s ease;
+  color: #333333;
+}
+
+.platform-user-name {
+  font-size: 14px;
 }
 
 .user-avatar {
   margin-right: 8px;
-  background: linear-gradient(135deg, #4BD8FF 0%, #06b6d4 100%);
-  border: 2px solid rgba(75, 216, 255, 0.3);
+  background: #1A6DFF;
+  border: none;
   transition: all 0.3s ease;
-  box-shadow: 0 0 10px rgba(75, 216, 255, 0.3);
-}
-
-.user-menu:hover .user-avatar {
-  transform: scale(1.05);
-  box-shadow: 0 0 20px rgba(75, 216, 255, 0.8);
-  border-color: rgba(75, 216, 255, 0.8);
 }
 
 /* 样式已移除，不再需要switch-label */
@@ -450,12 +312,8 @@ export default {
 
 .modern-menu .el-menu-item:hover,
 .modern-menu .el-submenu__title:hover {
-  background: linear-gradient(135deg,
-    rgba(75, 216, 255, 0.1) 0%,
-    rgba(75, 216, 255, 0.05) 100%) !important;
-  color: #4BD8FF !important;
-  box-shadow: 0 4px 15px rgba(75, 216, 255, 0.2);
-  transform: translateY(-1px);
+  background: rgba(26, 109, 255, 0.08) !important;
+  color: #1A6DFF !important;
 }
 
 .modern-menu .el-menu-item i,
@@ -468,18 +326,16 @@ export default {
 
 .modern-menu .el-menu-item:hover i,
 .modern-menu .el-submenu__title:hover i {
-  transform: translateY(-2px) scale(1.1);
-  text-shadow: 0 0 10px rgba(75, 216, 255, 0.8);
+  color: #1A6DFF;
 }
 
 /* 子菜单样式 */
 .modern-submenu {
-  background: linear-gradient(135deg, #002B56 0%, #003B76 100%) !important;
-  border: 1px solid rgba(75, 216, 255, 0.2) !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(0, 0, 0, 0.06) !important;
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3),
-              0 0 20px rgba(75, 216, 255, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 21, 41, 0.12);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   animation: slideDown 0.3s ease;
@@ -497,7 +353,7 @@ export default {
 }
 
 .modern-submenu .el-menu-item {
-  color: #CCD6F6 !important;
+  color: #333333 !important;
   height: 40px;
   line-height: 40px;
   padding: 0 15px;
@@ -507,20 +363,14 @@ export default {
 }
 
 .modern-submenu .el-menu-item:hover {
-  background: linear-gradient(135deg,
-    rgba(75, 216, 255, 0.15) 0%,
-    rgba(75, 216, 255, 0.08) 100%) !important;
-  color: #4BD8FF !important;
-  transform: translateX(4px);
-  box-shadow: 0 2px 8px rgba(75, 216, 255, 0.2);
+  background: rgba(26, 109, 255, 0.08) !important;
+  color: #1A6DFF !important;
 }
 
 .modern-submenu .el-menu-item.is-active {
-  background: linear-gradient(135deg,
-    rgba(75, 216, 255, 0.2) 0%,
-    rgba(75, 216, 255, 0.1) 100%) !important;
-  color: #4BD8FF !important;
-  border-left: 3px solid #4BD8FF;
+  background: rgba(26, 109, 255, 0.1) !important;
+  color: #1A6DFF !important;
+  border-left: 3px solid #1A6DFF;
 }
 
 /* 嵌套子菜单 */
@@ -530,46 +380,20 @@ export default {
 
 /* 活动状态样式 */
 #UiHeader .el-menu-item.is-active {
-  color: #4BD8FF !important;
-  background: linear-gradient(135deg,
-    rgba(75, 216, 255, 0.15) 0%,
-    rgba(75, 216, 255, 0.08) 100%) !important;
-  border-bottom: 3px solid #4BD8FF;
-  box-shadow: 0 4px 15px rgba(75, 216, 255, 0.3);
+  color: #1A6DFF !important;
+  background: transparent !important;
+  border-bottom: 3px solid #1A6DFF;
   position: relative;
 }
 
-#UiHeader .el-menu-item.is-active::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(90deg,
-    transparent 0%,
-    rgba(75, 216, 255, 0.1) 50%,
-    transparent 100%);
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-
 #UiHeader .el-submenu.is-active .el-submenu__title {
-  color: #4BD8FF !important;
-  background: linear-gradient(135deg,
-    rgba(75, 216, 255, 0.15) 0%,
-    rgba(75, 216, 255, 0.08) 100%) !important;
-  border-bottom: 3px solid #4BD8FF;
-  box-shadow: 0 4px 15px rgba(75, 216, 255, 0.3);
+  color: #1A6DFF !important;
+  background: transparent !important;
+  border-bottom: 3px solid #1A6DFF;
 }
 
 #UiHeader .el-submenu.is-active .el-submenu__icon-arrow {
-  color: #4BD8FF !important;
-  text-shadow: 0 0 10px rgba(75, 216, 255, 0.8);
+  color: #1A6DFF !important;
 }
 
 /* 箭头图标位置调整 */
@@ -632,7 +456,7 @@ export default {
   .logo-brand-name {
     flex-direction: row;
     border-right: none;
-    border-bottom: 2px solid rgba(75, 216, 255, 0.3);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
     padding-right: 0;
     padding-bottom: 4px;
     height: auto;

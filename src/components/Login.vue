@@ -203,7 +203,7 @@ export default {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: linear-gradient(135deg, #0c0c0c 0%, #1a1a2e 50%, #16213e 100%);
+  background: #0A1A35;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -551,7 +551,7 @@ export default {
   position: relative;
   width: 100%;
   height: 55px;
-  background: linear-gradient(45deg, #00d4ff, #b721ff);
+  background: #1A6DFF;
   border: none;
   border-radius: 12px;
   color: #ffffff;

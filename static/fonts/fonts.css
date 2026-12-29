@@ -1,0 +1,70 @@
+/* 思源黑体：简体网页字库。英文 Roboto。数字 OPPO Sans，只覆盖数字和小数点。 */
+@font-face {
+  font-family: "Source Han Sans SC";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("SourceHanSansSC-Light.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Han Sans SC";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("SourceHanSansSC-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Han Sans SC";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("SourceHanSansSC-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Han Sans SC";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("SourceHanSansSC-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("Roboto-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("Roboto-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Roboto";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("Roboto-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "OPPO Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("OPPOSans-Regular.woff") format("woff");
+  unicode-range: U+0030-0039, U+0025, U+002B-002E, U+003A;
+}
+@font-face {
+  font-family: "OPPO Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("OPPOSans-Bold.woff") format("woff");
+  unicode-range: U+0030-0039, U+0025, U+002B-002E, U+003A;
+}
+
+html, body, button, input, textarea, select {
+  font-family: "OPPO Sans", "Source Han Sans SC", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+}

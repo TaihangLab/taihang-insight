@@ -118,6 +118,18 @@ const handleSimpleResponse = (response, apiName) => {
   return response;
 };
 
+export const llmSettingsAPI = {
+  get() {
+    return visionAIAxios.get('/api/v1/system/llm');
+  },
+  save(data) {
+    return visionAIAxios.put('/api/v1/system/llm', data);
+  },
+  test(data) {
+    return visionAIAxios.post('/api/v1/system/llm/test', data, { timeout: 15000 });
+  }
+};
+
 // 模型服务API
 export const modelAPI = {
   // 获取模型列表
@@ -169,8 +181,6 @@ export const modelAPI = {
               usage_status: model.usage_status ? 'using' : 'unused',
               // 检测类别（模型标签）
               classes: model.classes || [],
-              // 是否已发布为开放 API
-              is_published: !!model.is_published,
               created_at: model.created_at,
               updated_at: model.updated_at
             };
@@ -401,16 +411,6 @@ export const modelAPI = {
         console.error('卸载模型失败:', error);
         throw error;
       });
-  },
-
-  // 发布模型为开放 API（需先加载到推理服务）
-  publishModel(modelId) {
-    return visionAIAxios.post(`/api/v1/models/${modelId}/publish`);
-  },
-
-  // 取消模型的开放 API 发布
-  unpublishModel(modelId) {
-    return visionAIAxios.post(`/api/v1/models/${modelId}/unpublish`);
   },
 
   // 导入模型

@@ -2,11 +2,9 @@
   <div class="model-list">
     <!-- 操作区域 -->
     <div class="filter-section">
+      <llm-settings-bar />
       <div class="toolbar">
         <div class="left-operations">
-          <el-button type="primary" icon="el-icon-plus" size="small" @click="handleImport">导入模型</el-button>
-          <el-button type="danger" icon="el-icon-delete" size="small" :disabled="!multipleSelection.length"
-            @click="handleBatchDelete">批量删除</el-button>
           <el-button type="success" icon="el-icon-refresh-right" size="small" @click="handleRefresh"
             :loading="refreshLoading">刷新列表</el-button>
         </div>
@@ -40,96 +38,6 @@
         </div>
       </div>
     </div>
-
-    <!-- 导入模型对话框 -->
-    <el-dialog :visible.sync="importDialogVisible" title="导入模型" width="700px" :close-on-click-modal="false"
-      custom-class="tech-dialog" :before-close="handleImportDialogClose">
-      <el-form :model="importForm" :rules="importFormRules" ref="importForm" label-width="100px" class="tech-form">
-        <!-- 模型名称 -->
-        <el-form-item label="模型名称" prop="name" required>
-          <el-input v-model="importForm.name" placeholder="请输入模型名称（英文，如yolo11_fire）" style="width: 100%;" />
-          <div class="form-tip">仅支持英文、数字和下划线，且以字母开头，将作为Triton中的模型标识</div>
-        </el-form-item>
-        
-        <!-- 模型平台 -->
-        <el-form-item label="模型平台" prop="platform" required>
-          <el-select v-model="importForm.platform" placeholder="请选择模型平台" style="width: 100%;" @change="handlePlatformChange">
-            <el-option 
-              v-for="item in platformOptions" 
-              :key="item.value" 
-              :label="item.label" 
-              :value="item.value">
-              <span>{{ item.label }}</span>
-              <span style="float: right; color: #8492a6; font-size: 12px">{{ item.extensions.join(', ') }}</span>
-            </el-option>
-          </el-select>
-        </el-form-item>
-        
-        <!-- 模型版本 -->
-        <el-form-item label="版本号" prop="version">
-          <el-input-number v-model="importForm.version" :min="1" :max="999" style="width: 150px;" />
-          <span class="form-tip-inline">默认为1，用于模型版本管理</span>
-        </el-form-item>
-        
-        <!-- 模型文件上传 -->
-        <el-form-item label="模型文件" prop="modelFile" required>
-          <el-upload
-            class="model-upload"
-            drag
-            action="#"
-            :auto-upload="false"
-            :on-change="handleModelFileChange"
-            :on-remove="handleModelFileRemove"
-            :file-list="modelFileList"
-            :limit="1"
-            :accept="acceptExtensions">
-            <i class="el-icon-upload"></i>
-            <div class="el-upload__text">
-              将文件拖到此处，或<em>点击上传</em>
-            </div>
-            <div class="el-upload__tip" slot="tip">
-              {{ platformTip }}
-            </div>
-          </el-upload>
-        </el-form-item>
-        
-        <!-- 配置文件上传（可选） -->
-        <el-form-item label="配置文件">
-          <el-upload
-            class="config-upload"
-            action="#"
-            :auto-upload="false"
-            :on-change="handleConfigFileChange"
-            :on-remove="handleConfigFileRemove"
-            :file-list="configFileList"
-            :limit="1"
-            accept=".pbtxt">
-            <el-button size="small" type="primary">选择配置文件</el-button>
-            <div slot="tip" class="el-upload__tip">
-              可选：上传 config.pbtxt，不上传则由Triton自动生成
-            </div>
-          </el-upload>
-        </el-form-item>
-        
-        <!-- 描述 -->
-        <el-form-item label="描述" prop="description">
-          <el-input v-model="importForm.description" type="textarea" :rows="3" placeholder="请输入模型描述（可选）" style="width: 100%;" />
-        </el-form-item>
-      </el-form>
-      
-      <!-- 上传进度 -->
-      <div v-if="uploading" class="upload-progress">
-        <el-progress :percentage="uploadProgress" :status="uploadStatus" />
-        <p class="progress-text">{{ uploadStatusText }}</p>
-      </div>
-      
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="importDialogVisible = false" :disabled="uploading">取消</el-button>
-        <el-button type="primary" @click="confirmImport" :loading="uploading">
-          {{ uploading ? '上传中...' : '确认导入' }}
-        </el-button>
-      </div>
-    </el-dialog>
 
     <!-- 编辑模型对话框 -->
     <el-dialog :visible.sync="editDialogVisible" title="编辑模型" width="650px" :close-on-click-modal="false"
@@ -224,7 +132,7 @@
             <el-radio :label="true">跳过（保留现有）</el-radio>
             <el-radio :label="false">覆盖（用技能重新写入）</el-radio>
           </el-radio-group>
-          <div class="form-tip">仅单模型技能能准确推导；双模型专用模型推不出时会跳过</div>
+          <div class="form-tip">按技能里的模型名归类，横线和下划线视为同一个模型。双模型技能只写入属于该模型的类别</div>
         </el-form-item>
       </el-form>
       <div slot="footer" class="dialog-footer">
@@ -256,14 +164,6 @@
             </el-tag>
           </template>
         </el-table-column>
-        <!-- 开放 API 发布状态：已发布的模型可被外部系统凭 API Key 调用 -->
-        <el-table-column label="开放 API" width="100" align="center" header-align="center">
-          <template slot-scope="{ row }">
-            <el-tag :type="row.is_published ? 'success' : 'info'" class="tech-status-tag">
-              {{ row.is_published ? '已发布' : '未发布' }}
-            </el-tag>
-          </template>
-        </el-table-column>
         <el-table-column label="版本" width="100" align="center" header-align="center">
           <template slot-scope="{ row }">
             <div class="version-badge">
@@ -285,40 +185,13 @@
           </template>
         </el-table-column>
         <el-table-column prop="description" label="描述" min-width="200" align="center" header-align="center" />
-        <el-table-column label="操作" width="260" fixed="right" align="center" header-align="center">
+        <el-table-column label="操作" width="120" fixed="right" align="center" header-align="center">
           <template slot-scope="{ row }">
             <div class="operation-buttons">
-              <!-- 卸载/加载按钮 -->
-              <template v-if="row.model_status === 'loaded'">
-                <el-button type="text" size="small" @click="handleUnload(row)" :loading="row.isLoading"
-                  class="operation-text-btn unload-text-btn">
-                  卸载
-                </el-button>
-              </template>
-              <template v-else>
-                <el-button type="text" size="small" @click="handleLoad(row)" :loading="row.isLoading"
-                  class="operation-text-btn load-text-btn">
-                  加载
-                </el-button>
-              </template>
-
-              <!-- 开放 API 发布 / 取消发布（未加载的模型不能发布） -->
-              <el-button type="text" size="small" @click="handleTogglePublish(row)" :loading="row.isPublishing"
-                :disabled="!row.is_published && row.model_status !== 'loaded'"
-                class="operation-text-btn"
-                :class="row.is_published ? 'unload-text-btn' : 'load-text-btn'">
-                {{ row.is_published ? '取消发布' : '发布API' }}
-              </el-button>
-
               <el-button type="text" size="small" @click="handleDetail(row)"
                 class="operation-text-btn detail-text-btn">详情</el-button>
               <el-button type="text" size="small" @click="handleEdit(row)"
                 class="operation-text-btn edit-text-btn">编辑</el-button>
-              <el-button type="text" size="small" @click="handleDelete(row)" :disabled="row.usage_status === 'using'"
-                class="operation-text-btn delete-text-btn"
-                :class="{ 'disabled-text-btn': row.usage_status === 'using' }">
-                删除
-              </el-button>
             </div>
           </template>
         </el-table-column>
@@ -451,9 +324,11 @@
 
 <script>
 import { modelAPI } from '@/components/service/VisionAIService';
+import LlmSettingsBar from './LlmSettingsBar.vue';
 
 export default {
   name: 'ModelList',
+  components: { LlmSettingsBar },
   data() {
     return {
       // 开发环境标志
@@ -483,48 +358,6 @@ export default {
 
       // 刷新按钮加载状态
       refreshLoading: false,
-
-      // 导入模型对话框
-      importDialogVisible: false,
-      importForm: {
-        name: '',
-        platform: 'onnxruntime_onnx',
-        version: 1,
-        description: '',
-        modelFile: null,
-        configFile: null
-      },
-      // 模型文件列表（用于el-upload显示）
-      modelFileList: [],
-      // 配置文件列表
-      configFileList: [],
-      // 上传状态
-      uploading: false,
-      uploadProgress: 0,
-      uploadStatus: '',
-      uploadStatusText: '',
-      // 支持的平台选项
-      platformOptions: [
-        { value: 'onnxruntime_onnx', label: 'ONNX Runtime', extensions: ['.onnx'] },
-        { value: 'tensorrt_plan', label: 'TensorRT (NVIDIA)', extensions: ['.plan', '.engine'] },
-        { value: 'pytorch_libtorch', label: 'PyTorch (TorchScript)', extensions: ['.pt', '.pth'] },
-        { value: 'tensorflow_savedmodel', label: 'TensorFlow SavedModel', extensions: ['.pb'] },
-        { value: 'openvino', label: 'OpenVINO', extensions: ['.xml', '.bin'] }
-      ],
-      // 导入表单验证规则
-      importFormRules: {
-        name: [
-          { required: true, message: '请输入模型名称', trigger: 'blur' },
-          { pattern: /^[a-zA-Z][a-zA-Z0-9_]*$/, message: '仅支持英文、数字和下划线，且以字母开头', trigger: 'blur' },
-          { min: 2, max: 50, message: '长度在 2 到 50 个字符之间', trigger: 'blur' }
-        ],
-        platform: [
-          { required: true, message: '请选择模型平台', trigger: 'change' }
-        ],
-        description: [
-          { max: 200, message: '长度不超过200个字符', trigger: 'blur' }
-        ]
-      },
 
       // 编辑模型对话框
       editDialogVisible: false,
@@ -599,19 +432,6 @@ export default {
     // 计算当前页的数据
     currentPageData() {
       return this.tableData
-    },
-    // 根据选择的平台计算接受的文件扩展名
-    acceptExtensions() {
-      const platform = this.platformOptions.find(p => p.value === this.importForm.platform)
-      return platform ? platform.extensions.join(',') : '.onnx'
-    },
-    // 根据选择的平台计算提示文字
-    platformTip() {
-      const platform = this.platformOptions.find(p => p.value === this.importForm.platform)
-      if (platform) {
-        return `请上传 ${platform.extensions.join(' 或 ')} 格式的模型文件（${platform.label}）`
-      }
-      return '请先选择模型平台'
     }
   },
 
@@ -667,262 +487,6 @@ export default {
     // 处理表格选择
     handleSelectionChange(val) {
       this.multipleSelection = val
-    },
-
-    // 处理删除操作
-    handleDelete(row) {
-      if (row.usage_status === 'using') {
-        this.$message.warning('使用中的模型不能删除')
-        return
-      }
-
-      this.$confirm('确认删除该模型吗？此操作不可恢复', '警告', {
-        confirmButtonText: '确认',
-        cancelButtonText: '取消',
-        customClass: 'tech-confirm-dialog'
-      }).then(() => {
-        this.loading = true
-
-        // 发送删除请求
-        modelAPI.deleteModel(row.id).then((res) => {
-          if (res.data && res.data.code === 0) {
-            // 删除成功后重新获取列表
-            this.fetchModelList()
-            this.$message.success('删除成功')
-          } else {
-            this.$message.error(res.data.msg || '删除失败')
-            this.loading = false
-          }
-        }).catch((error) => {
-          console.error('删除模型失败', error)
-          this.$message.error('删除失败: ' + (error.message || '未知错误'))
-          this.loading = false
-        })
-      }).catch(() => {
-        // 用户取消删除，不执行任何操作
-      })
-    },
-
-    // 处理批量删除
-    handleBatchDelete() {
-      const selectedItems = this.multipleSelection
-      if (selectedItems.length === 0) {
-        this.$message.warning('请选择要删除的模型')
-        return
-      }
-
-      // 检查是否包含使用中的模型
-      const usingModels = selectedItems.filter(item => item.usage_status === 'using')
-      if (usingModels.length > 0) {
-        this.$message.warning('选中的模型中包含使用中的模型，无法删除')
-        return
-      }
-
-      this.$confirm(
-        `确认删除选中的 ${selectedItems.length} 个模型吗？此操作不可恢复`,
-        '警告',
-        {
-          confirmButtonText: '确认',
-          cancelButtonText: '取消',
-          customClass: 'tech-confirm-dialog'
-        }
-      ).then(() => {
-        this.loading = true
-
-        // 获取所有选中项的ID
-        const selectedIds = selectedItems.map(item => item.id)
-
-        // 发送批量删除请求
-        modelAPI.batchDeleteModels(selectedIds).then((res) => {
-          if (res.data && res.data.success) {
-            // 删除成功后重新获取列表
-            this.fetchModelList()
-
-            // 显示成功消息和详细信息
-            this.$message.success(res.data.message || '批量删除成功')
-
-            // 如果有失败的模型，显示详细信息
-            if (res.data.detail && res.data.detail.failed && res.data.detail.failed.length > 0) {
-              const failedInfo = res.data.detail.failed.map(item => {
-                return `模型ID ${item.id}: ${item.reason}`
-              }).join('\n')
-
-              this.$notify({
-                title: '部分模型删除失败',
-                message: failedInfo,
-                type: 'warning',
-                duration: 10000
-              })
-            }
-          } else {
-            this.$message.error(res.data.message || '批量删除失败')
-            this.loading = false
-          }
-        }).catch((error) => {
-          console.error('批量删除模型失败', error)
-          this.$message.error('批量删除失败: ' + (error.message || '未知错误'))
-          this.loading = false
-        })
-      }).catch(() => {
-        // 用户取消删除，不执行任何操作
-      })
-    },
-
-    // 处理模型文件选择
-    handleModelFileChange(file) {
-      // 验证文件扩展名
-      const ext = '.' + file.name.split('.').pop().toLowerCase()
-      const platform = this.platformOptions.find(p => p.value === this.importForm.platform)
-      
-      if (platform && !platform.extensions.includes(ext)) {
-        this.$message.warning(`文件格式不匹配，${platform.label}平台需要 ${platform.extensions.join(', ')} 格式的文件`)
-        this.modelFileList = []
-        this.importForm.modelFile = null
-        return
-      }
-      
-      this.importForm.modelFile = file.raw
-      this.modelFileList = [file]
-    },
-
-    // 处理模型文件移除
-    handleModelFileRemove() {
-      this.importForm.modelFile = null
-      this.modelFileList = []
-    },
-
-    // 处理配置文件选择
-    handleConfigFileChange(file) {
-      this.importForm.configFile = file.raw
-      this.configFileList = [file]
-    },
-
-    // 处理配置文件移除
-    handleConfigFileRemove() {
-      this.importForm.configFile = null
-      this.configFileList = []
-    },
-
-    // 处理平台切换
-    handlePlatformChange() {
-      // 清空已选择的模型文件
-      this.importForm.modelFile = null
-      this.modelFileList = []
-    },
-
-    // 处理导入对话框关闭
-    handleImportDialogClose(done) {
-      if (this.uploading) {
-        this.$message.warning('正在上传中，请等待完成')
-        return
-      }
-      done()
-    },
-
-    // 处理导入模型
-    handleImport() {
-      // 重置导入表单
-      this.importForm = {
-        name: '',
-        platform: 'onnxruntime_onnx',
-        version: 1,
-        description: '',
-        modelFile: null,
-        configFile: null
-      }
-      this.modelFileList = []
-      this.configFileList = []
-      this.uploading = false
-      this.uploadProgress = 0
-      this.uploadStatus = ''
-      this.uploadStatusText = ''
-      this.importDialogVisible = true
-      
-      // 重置表单验证
-      this.$nextTick(() => {
-        if (this.$refs.importForm) {
-          this.$refs.importForm.clearValidate()
-        }
-      })
-    },
-
-    // 确认导入模型
-    confirmImport() {
-      // 表单验证
-      this.$refs.importForm.validate((valid) => {
-        if (!valid) {
-          return
-        }
-        
-        // 检查是否选择了模型文件
-        if (!this.importForm.modelFile) {
-          this.$message.warning('请选择模型文件')
-          return
-        }
-
-        this.uploading = true
-        this.uploadProgress = 0
-        this.uploadStatus = ''
-        this.uploadStatusText = '正在上传模型文件...'
-
-        // 创建FormData对象
-        const formData = new FormData()
-        formData.append('name', this.importForm.name)
-        formData.append('platform', this.importForm.platform)
-        formData.append('version', this.importForm.version.toString())
-        formData.append('description', this.importForm.description || '')
-        formData.append('model_file', this.importForm.modelFile)
-        
-        // 如果有配置文件，也添加
-        if (this.importForm.configFile) {
-          formData.append('config_file', this.importForm.configFile)
-        }
-
-        // 发送导入请求
-        modelAPI.importModel(formData, (progressEvent) => {
-          // 更新上传进度
-          this.uploadProgress = Math.round((progressEvent.loaded * 100) / progressEvent.total)
-          if (this.uploadProgress >= 100) {
-            this.uploadStatusText = '文件上传完成，正在加载模型到Triton...'
-          }
-        }).then((res) => {
-          if (res.data && res.data.code === 0) {
-            this.uploadStatus = 'success'
-            this.uploadStatusText = '导入成功！'
-            
-            // 显示详细信息
-            const data = res.data.data
-            let message = `模型 ${data.name} 导入成功`
-            if (data.status === 'loaded') {
-              message += '，已成功加载到Triton'
-            } else {
-              message += '，文件已上传但Triton加载可能需要手动操作'
-            }
-            this.$message.success(message)
-            
-            // 导入成功后重新获取列表
-            this.fetchModelList()
-            
-            // 延迟关闭对话框
-            setTimeout(() => {
-              this.importDialogVisible = false
-              this.uploading = false
-            }, 1000)
-          } else {
-            this.uploadStatus = 'exception'
-            this.uploadStatusText = res.data.msg || '导入失败'
-            this.$message.error(res.data.msg || '导入失败')
-            this.uploading = false
-          }
-        }).catch((error) => {
-          console.error('导入模型失败', error)
-          this.uploadStatus = 'exception'
-          const errorDetail = (error.response && error.response.data && error.response.data.detail) || error.message || '未知错误'
-          this.uploadStatusText = '导入失败: ' + errorDetail
-          this.$message.error('导入失败: ' + errorDetail)
-          this.uploading = false
-        })
-      })
     },
 
     // 处理编辑操作
@@ -1246,100 +810,6 @@ export default {
         console.error('获取模型详情失败', error)
         this.$message.error('获取模型详情失败: ' + (error.message || '未知错误'))
         this.loading = false
-      })
-    },
-
-    // 处理加载模型
-    handleLoad(row) {
-      // 设置加载中状态
-      const index = this.tableData.findIndex(item => item.id === row.id)
-      if (index !== -1) {
-        this.$set(this.tableData[index], 'isLoading', true)
-      }
-
-      // 发送加载请求
-      modelAPI.loadModel(row.id).then((res) => {
-        if (res.data && res.data.code === 0) {
-          // 加载成功后重新获取列表
-          this.fetchModelList()
-          this.$message.success(`${row.name} 加载成功`)
-        } else {
-          this.$message.error(res.data.msg || '加载失败')
-          // 重置加载状态
-          if (index !== -1) {
-            this.$set(this.tableData[index], 'isLoading', false)
-          }
-        }
-      }).catch((error) => {
-        console.error('加载模型失败', error)
-        this.$message.error('加载失败: ' + (error.message || '未知错误'))
-        // 重置加载状态
-        if (index !== -1) {
-          this.$set(this.tableData[index], 'isLoading', false)
-        }
-      })
-    },
-
-    // 发布 / 取消发布 开放 API；发布成功后提示外部调用地址，示例见「系统管理 → 开放 API」
-    handleTogglePublish(row) {
-      const index = this.tableData.findIndex(item => item.id === row.id)
-      if (index !== -1) {
-        this.$set(this.tableData[index], 'isPublishing', true)
-      }
-      const req = row.is_published ? modelAPI.unpublishModel(row.id) : modelAPI.publishModel(row.id)
-      req.then((res) => {
-        const d = res.data || {}
-        if (index !== -1) {
-          this.$set(this.tableData[index], 'is_published', !!d.is_published)
-        }
-        if (d.is_published) {
-          this.$notify({
-            title: `${row.name} 已发布为开放 API`,
-            message: `外部系统可凭 API Key 调用：${d.endpoint}。调用示例见「系统管理 → 开放 API」。`,
-            type: 'success',
-            duration: 8000
-          })
-        } else {
-          this.$message.success(`${row.name} 已取消发布`)
-        }
-      }).catch((error) => {
-        const detail = error && error.response && error.response.data && error.response.data.detail
-        this.$message.error((typeof detail === 'string' && detail) || ('操作失败: ' + (error.message || '未知错误')))
-      }).finally(() => {
-        if (index !== -1) {
-          this.$set(this.tableData[index], 'isPublishing', false)
-        }
-      })
-    },
-
-    // 处理卸载模型
-    handleUnload(row) {
-      // 设置加载中状态
-      const index = this.tableData.findIndex(item => item.id === row.id)
-      if (index !== -1) {
-        this.$set(this.tableData[index], 'isLoading', true)
-      }
-
-      // 发送卸载请求
-      modelAPI.unloadModel(row.id).then((res) => {
-        if (res.data && res.data.code === 0) {
-          // 卸载成功后重新获取列表
-          this.fetchModelList()
-          this.$message.success(`${row.name} 卸载成功`)
-        } else {
-          this.$message.error(res.data.msg || '卸载失败')
-          // 重置加载状态
-          if (index !== -1) {
-            this.$set(this.tableData[index], 'isLoading', false)
-          }
-        }
-      }).catch((error) => {
-        console.error('卸载模型失败', error)
-        this.$message.error('卸载失败: ' + (error.message || '未知错误'))
-        // 重置加载状态
-        if (index !== -1) {
-          this.$set(this.tableData[index], 'isLoading', false)
-        }
       })
     },
 

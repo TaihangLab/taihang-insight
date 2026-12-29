@@ -518,6 +518,7 @@ import WarningDetail from './warningDetail.vue'
 import DetectionOverlay from './components/DetectionOverlay.vue'
 import screenfull from "screenfull";
 import { alertAPI, realtimeMonitorAPI, realtimeDetectionAPI } from '../../service/VisionAIService.js';
+import { currentOperatorName } from '../../../utils/platformUser'
 
 export default {
   name: "RealTimeMonitoring",
@@ -1284,10 +1285,16 @@ export default {
 
         console.log('🏁 结束处理预警:', this.currentProcessingWarningId);
 
+        const notes = (this.remarkForm.remark || '').trim();
+        if (!notes) {
+          this.$message.warning('请输入处理意见');
+          return;
+        }
+
         // 真实的API调用 - 完成处理
         const updateData = {
           status: 3, // 已处理状态
-          processing_notes: this.remarkForm.remark || '预警处理已完成',
+          processing_notes: notes,
           processed_by: this.getCurrentUserName(),
           operation_type: 'complete_processing'
         };
@@ -2136,21 +2143,8 @@ export default {
       }
     },
 
-    // 获取当前用户昵称
     getCurrentUserName() {
-      // 实际项目中应该从用户登录信息或Vuex store中获取
-      // 这里模拟一些用户昵称
-      const userNames = ['张工程师', '李主管', '王安全员', '赵技术员', '陈操作员'];
-      const savedUserName = localStorage.getItem('currentUserName');
-
-      if (savedUserName) {
-        return savedUserName;
-      } else {
-        // 如果没有保存的用户名，随机选择一个并保存
-        const randomName = userNames[Math.floor(Math.random() * userNames.length)];
-        localStorage.setItem('currentUserName', randomName);
-        return randomName;
-      }
+      return currentOperatorName()
     },
     // 跳转到更多预警页面
     goToMoreWarnings() {

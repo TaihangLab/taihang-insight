@@ -28,7 +28,8 @@ export default {
 </script>
 <style>
 body{
-  font-family: sans-serif;
+  font-family: "OPPO Sans", "Source Han Sans SC", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #333333;
 }
 /*定义标题栏*/
 .page-header {

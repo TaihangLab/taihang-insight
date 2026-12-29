@@ -1,0 +1,76 @@
+/* 铜矿峪后台色：主色 #1A6DFF，页面 #F6F6F6，侧栏 #192B47，正文 #333333 */
+
+html, body, button, input, textarea, select,
+.el-button, .el-input__inner, .el-textarea__inner,
+.el-menu-item, .el-submenu__title, .el-table, .el-dialog {
+  font-family: "OPPO Sans", "Source Han Sans SC", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.el-button--primary {
+  background-color: #1A6DFF;
+  border-color: #1A6DFF;
+  font-weight: 700;
+}
+.el-button--primary:hover,
+.el-button--primary:focus {
+  background-color: #3D86FF;
+  border-color: #3D86FF;
+}
+.el-button--danger {
+  background-color: #FF2121;
+  border-color: #FF2121;
+}
+.el-button--warning {
+  background-color: #F7BD1E;
+  border-color: #F7BD1E;
+  color: #333333;
+}
+
+.el-link.el-link--primary,
+.el-pagination.is-background .el-pager li:not(.disabled).active,
+.el-tabs__item.is-active,
+.el-radio__input.is-checked + .el-radio__label,
+.el-checkbox__input.is-checked + .el-checkbox__label {
+  color: #1A6DFF;
+}
+.el-tabs__active-bar,
+.el-radio__input.is-checked .el-radio__inner,
+.el-checkbox__input.is-checked .el-checkbox__inner,
+.el-switch.is-checked .el-switch__core {
+  background-color: #1A6DFF;
+  border-color: #1A6DFF;
+}
+.el-pagination.is-background .el-pager li:not(.disabled).active {
+  background-color: #1A6DFF;
+  color: #ffffff;
+}
+
+.el-input__inner:focus,
+.el-textarea__inner:focus,
+.el-select .el-input.is-focus .el-input__inner {
+  border-color: #1A6DFF;
+}
+
+.el-table {
+  color: #333333;
+  font-size: 14px;
+}
+.el-table th {
+  color: #333333;
+  font-size: 14px;
+  font-weight: 700;
+  background: #F6F6F6;
+}
+.el-card {
+  border-radius: 4px;
+  border-color: #E6E8EB;
+}
+
+.el-message--error {
+  background: #fff2f0;
+  border-color: #FF2121;
+}
+.el-message--warning {
+  background: #fffbe6;
+  border-color: #F7BD1E;
+}

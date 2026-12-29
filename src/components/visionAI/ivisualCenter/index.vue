@@ -15,20 +15,8 @@
         <el-radio-button label="year">年</el-radio-button>
         <el-radio-button label="custom">自定义</el-radio-button>
       </el-radio-group>
-      <div class="title"><span>太行视觉AI平台</span></div>
+      <div class="title"><span>铜矿峪矿视觉AI平台</span></div>
       <div class="right-controls">
-        <div class="location-info">
-          <div v-if="locationInfo.loading" class="loading-indicator">
-            <span>加载中...</span>
-          </div>
-          <template v-else>
-            <span class="location"><i class="el-icon-location"></i> {{ locationInfo.location }}</span>
-            <span class="weather-divider">|</span>
-            <span class="weather-info"><i class="el-icon-sunny"></i> {{ locationInfo.weather }}</span>
-            <span class="weather-divider">|</span>
-            <span class="air-quality">{{ locationInfo.airQuality }}</span>
-          </template>
-        </div>
         <div class="fullscreen-btn" @click="toggleFullscreen">
           <i class="el-icon-full-screen"></i>
         </div>
@@ -349,8 +337,6 @@ export default {
       totalDevices: 0,
       currentDetailTime: initTime,
 
-      locationInfo: { location: '太行工业园区', weather: '-- --', airQuality: '', loading: false },
-
       isFullscreen: false,
       headerCellStyle: {
         background: 'linear-gradient(180deg, rgba(6, 30, 93, 0.9) 0%, rgba(4, 20, 63, 1) 100%)',
@@ -400,7 +386,6 @@ export default {
     this.$nextTick(() => {
       this.initEmptyCharts();
       this.fetchAll();
-      this.fetchWeather();
       document.addEventListener('keydown', this.handleKeyboardNavigation);
     });
 
@@ -689,62 +674,6 @@ export default {
       }
     },
 
-    // ── 天气与位置（wttr.in 免费 API，无需 key）────────────────────────────
-
-    async fetchWeather() {
-      this.locationInfo.loading = true;
-      try {
-        const ipResp = await fetch('http://ip-api.com/json/?lang=zh-CN&fields=city,regionName,lat,lon');
-        const ipData = await ipResp.json();
-        const province = ipData.regionName || '';
-        const city = ipData.city || '';
-        const lat = ipData.lat;
-        const lon = ipData.lon;
-        if (province && city && province !== city) {
-          this.locationInfo.location = `${province} ${city}`;
-        } else {
-          this.locationInfo.location = city || province || '未知地区';
-        }
-
-        let weatherOk = false;
-        try {
-          const weatherCity = encodeURIComponent(city || '');
-          const wttrResp = await fetch(`https://wttr.in/${weatherCity}?format=j1&lang=zh`);
-          const wttrData = await wttrResp.json();
-          const cur = wttrData && wttrData.current_condition && wttrData.current_condition[0];
-          if (cur) {
-            const tempC = cur.temp_C || '--';
-            const desc = (cur.lang_zh && cur.lang_zh[0] && cur.lang_zh[0].value)
-              || (cur.weatherDesc && cur.weatherDesc[0] && cur.weatherDesc[0].value) || '';
-            const humidity = cur.humidity || '--';
-            this.locationInfo.weather = `${desc} ${tempC}°C`;
-            this.locationInfo.airQuality = `湿度 ${humidity}%`;
-            weatherOk = true;
-          }
-        } catch (_) { /* wttr.in 失败，走备用 */ }
-
-        if (!weatherOk && lat && lon) {
-          try {
-            const meteoResp = await fetch(
-              `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code`
-            );
-            const meteo = await meteoResp.json();
-            const c = meteo && meteo.current;
-            if (c) {
-              const wmoMap = {0:'晴',1:'大部晴朗',2:'多云',3:'阴天',45:'雾',48:'雾凇',51:'小毛毛雨',53:'毛毛雨',55:'密毛毛雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',75:'大雪',77:'雪粒',80:'小阵雨',81:'阵雨',82:'大阵雨',85:'小阵雪',86:'大阵雪',95:'雷暴',96:'雷暴伴冰雹',99:'强雷暴伴冰雹'};
-              const desc = wmoMap[c.weather_code] || '未知';
-              this.locationInfo.weather = `${desc} ${Math.round(c.temperature_2m)}°C`;
-              this.locationInfo.airQuality = `湿度 ${Math.round(c.relative_humidity_2m)}%`;
-            }
-          } catch (_) { /* 备用也失败，保持默认值 */ }
-        }
-      } catch (e) {
-        console.error('获取天气失败:', e);
-      } finally {
-        this.locationInfo.loading = false;
-      }
-    },
-
     // ── 图表初始化（空壳）────────────────────────────────────────────────────
 
     initEmptyCharts() {
@@ -1002,7 +931,7 @@ export default {
 .visual-center {
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #001529 0%, #000B18 100%);
+  background: #0A1A35;
   color: #fff;
   padding: 10px 14px;
   display: flex;
@@ -1208,8 +1137,8 @@ export default {
 }
 
 .top-bar .title span {
-  font-size: 24px;
-  font-weight: bold;
+  font-size: 28px;
+  font-weight: 700;
   color: #fff;
   position: relative;
 }
@@ -1238,33 +1167,6 @@ export default {
   justify-content: flex-end;
   gap: 12px;
   flex: 0 0 auto;
-}
-
-.location-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.location, .weather-info, .air-quality {
-  color: #7EAEE5;
-  font-size: 13px;
-}
-
-.location i, .weather-info i {
-  color: #00FFFF;
-  font-size: 14px;
-  margin-right: 2px;
-}
-
-.weather-divider {
-  color: rgba(126, 174, 229, 0.3);
-  font-size: 13px;
-}
-
-.air-quality {
-  color: #44FF9B;
 }
 
 .exit-fullscreen-tip {
@@ -1307,8 +1209,8 @@ export default {
 }
 
 .panel-box {
-  background: linear-gradient(180deg, rgba(6, 30, 93, 0.8) 0%, rgba(4, 20, 63, 0.9) 100%);
-  border: 1px solid rgba(35, 88, 148, 0.5);
+  background: #192B47;
+  border: 1px solid rgba(0, 255, 255, 0.18);
   border-radius: 4px;
   padding: 12px;
   margin-bottom: 12px;
@@ -2056,7 +1958,7 @@ export default {
   margin: 0 !important;
   box-sizing: border-box;
   overflow: hidden;
-  background: linear-gradient(135deg, #001529 0%, #000B18 100%);
+  background: #0A1A35;
 }
 
 /* 全屏下顶栏固定到顶部，不占文档流，避免底部留白 */

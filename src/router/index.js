@@ -3,7 +3,6 @@ import VueRouter from 'vue-router'
 import Layout from "../layout/index.vue"
 
 // 基础/小体积组件保持同步加载
-import login from '../components/Login.vue'
 import wasmPlayer from '../components/common/jessibuca.vue'
 import rtcPlayer from '../components/dialog/rtcPlayer.vue'
 
@@ -37,7 +36,6 @@ const edgeBox = () => import('../components/visionAI/edgeManagement/edgeBox.vue'
 const profile = () => import('../components/visionAI/systemManagement/profile.vue')
 const userManage = () => import('../components/visionAI/systemManagement/userManage.vue')
 const apiKeyManage = () => import('../components/visionAI/systemManagement/apiKeyManage.vue')
-const modelFactory = () => import('../components/visionAI/mlPipeline/modelFactory.vue')
 
 const originalPush = VueRouter.prototype.push
 VueRouter.prototype.push = function push(location) {
@@ -138,22 +136,25 @@ export default new VueRouter({
           redirect: '/deviceManage/points',
         },
         {
-          path: '/modelManage/modelList',
+          path: '/modelManage',
           name: 'modelList',
           component: modelList,
         },
         {
+          path: '/modelManage/modelList',
+          redirect: '/modelManage',
+        },
+        {
           path: '/modelManage/modelFactory',
-          name: 'modelFactory',
-          component: modelFactory,
+          redirect: '/modelManage',
         },
         {
           path: '/mlPipeline/modelList',
-          redirect: '/modelManage/modelList',
+          redirect: '/modelManage',
         },
         {
           path: '/mlPipeline',
-          redirect: '/modelManage/modelFactory',
+          redirect: '/modelManage',
         },
         {
           path: '/skillManage/skillList',
@@ -236,11 +237,6 @@ export default new VueRouter({
 
 
         ]
-    },
-    {
-      path: '/login',
-      name: '登录',
-      component: login,
     },
     {
       path: '/play/wasm/:url',

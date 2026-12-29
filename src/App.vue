@@ -5,46 +5,17 @@
 </template>
 
 <script>
-import  userService from './components/service/UserService'
 export default {
   name: 'app',
   data(){
     return {
-      isLogin: false,
-      excludeLoginCheck: ["/play/wasm", "/play/rtc"],
-      userInfo: { //保存用户信息
+      userInfo: {
         nick: null,
         ulevel: null,
         uid: null,
         portrait: null
       }
     }
-  },
-  created() {
-    if (userService.getToken() == null){
-      console.log(22222)
-      console.log(this.$route.path)
-      try {
-        if (this.excludeLoginCheck && this.excludeLoginCheck.length > 0) {
-          for (let i = 0; i < this.excludeLoginCheck.length; i++) {
-            if (this.$route.path.startsWith(this.excludeLoginCheck[i])){
-              return;
-            }
-          }
-        }
-      }catch (e) {
-        console.error(e)
-      }
-      //如果没有登录状态则跳转到登录页
-      this.$router.push('/login');
-    }
-  },
-
-  mounted(){
-    //组件开始挂载时获取用户信息
-    // this.getUserInfo();
-  },
-  methods: {
   },
   components: {}
 };
@@ -56,7 +27,9 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #e9eef3;
+  background-color: #F6F6F6;
+  font-family: "OPPO Sans", "Source Han Sans SC", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #333333;
   height: 100%;
   width: 100%;
   overflow: hidden !important;
@@ -101,8 +74,8 @@ body {
   padding: 0;
 }
 .el-main {
-  background-color: #f0f2f5;
-  color: #333;
+  background-color: #F6F6F6;
+  color: #333333;
   text-align: center;
   padding: 0;
   width: 100%;

@@ -80,7 +80,6 @@ export default {
           this.close();
           userService.clearUserInfo();
           userService.clearLoginStatus();
-          this.$router.push('/login');
         }).catch((e) => {
           this.saving = false;
           const detail = e.response && e.response.data && e.response.data.detail;
