@@ -77,13 +77,13 @@
                   <div class="ps-list" v-loading="modelOptionsLoading">
                     <div
                       v-for="m in availableModelOptions"
-                      :key="m.name + '-' + (m.version || '')"
+                      :key="m.name"
                       class="ps-item org-item"
-                      :class="{ disabled: isView || isModelSelected(m) }"
-                      @click="!isView && !isModelSelected(m) && addRequiredModel(m)">
+                      :class="{ disabled: isView || isModelSelected(m.name) }"
+                      @click="!isView && !isModelSelected(m.name) && addRequiredModel(m.name)">
                       <i class="el-icon-cpu"></i>
                       <span class="org-name" :title="modelOptionLabel(m)">{{ modelOptionLabel(m) }}</span>
-                      <span v-if="isModelSelected(m)" class="org-count">已选</span>
+                      <span v-if="isModelSelected(m.name)" class="org-count">已选</span>
                     </div>
                     <div v-if="!modelOptionsLoading && !availableModelOptions.length" class="empty-tip-sm">
                       {{ modelFilterQuery ? '无匹配模型' : '暂无可用模型' }}
@@ -104,7 +104,7 @@
                       <div class="selected-item__main">
                         <span class="selected-item__name">
                           <span class="model-order-badge">{{ idx + 1 }}</span>
-                          {{ selectedModelLabel(name, idx) }}
+                          {{ name }}
                         </span>
                         <span v-if="skillDefaultModels[idx]" class="selected-item__status">
                           对应默认：{{ skillDefaultModels[idx] }}
@@ -898,7 +898,6 @@ function defaultForm() {
     },
     skill_params: {},
     required_models: [],
-    required_model_versions: [],
     tracking_algorithm: '',
     alert_name: '',
     alert_level: '',
@@ -1231,7 +1230,6 @@ export default {
           required_models: Array.isArray(p.required_models)
             ? p.required_models.map(n => String(n || '').trim()).filter(Boolean)
             : [],
-          required_model_versions: [],
           tracking_algorithm: (p.skill_params && p.skill_params.tracking_algorithm)
             ? String(p.skill_params.tracking_algorithm)
             : '',
@@ -1445,7 +1443,6 @@ export default {
         this.form.skill_class_id = s.skill_class_id;
         this.form.llm_skill_id = '';
         this.form.required_models = [];
-        this.form.required_model_versions = [];
         this.form.tracking_algorithm = '';
         this.loadSkillParams(s.skill_class_id, false);
       }
@@ -1456,7 +1453,6 @@ export default {
       this.skillSupportsTracking = false;
       this.skillDefaultTrackingAlgorithm = 'sort';
       this.form.required_models = [];
-      this.form.required_model_versions = [];
       this.form.tracking_algorithm = '';
       this.modelFilterQuery = '';
     },
@@ -1489,50 +1485,23 @@ export default {
       const ver = m.version != null && m.version !== '' ? String(m.version) : '';
       return ver ? `${m.name}/V${ver}` : m.name;
     },
-    modelVersionText(version) {
-      return version != null && version !== '' ? String(version).trim() : '';
-    },
-    modelVersionOf(name) {
+    isModelSelected(name) {
       const n = String(name || '').trim();
-      const hit = (this.modelOptions || []).find(m => m && m.name === n);
-      return hit ? this.modelVersionText(hit.version) : '';
+      return !!(n && (this.form.required_models || []).includes(n));
     },
-    selectedModelLabel(name, idx) {
-      const ver = this.modelVersionText((this.form.required_model_versions || [])[idx])
-        || this.modelVersionOf(name);
-      return ver ? `${name}/V${ver}` : name;
-    },
-    isModelSelected(model) {
-      const name = String((model && model.name) || model || '').trim();
-      if (!name) return false;
-      const version = model && typeof model === 'object' ? this.modelVersionText(model.version) : '';
-      return (this.form.required_models || []).some((selected, idx) => {
-        if (selected !== name) return false;
-        if (!version) return true;
-        const selectedVersion = this.modelVersionText((this.form.required_model_versions || [])[idx])
-          || this.modelVersionOf(selected);
-        return !selectedVersion || selectedVersion === version;
-      });
-    },
-    addRequiredModel(model) {
-      const item = model && typeof model === 'object' ? model : { name: model, version: '' };
-      const n = String(item.name || '').trim();
+    addRequiredModel(name) {
+      const n = String(name || '').trim();
       if (!n || this.isView) return;
-      if (this.isModelSelected(item)) {
+      if (this.isModelSelected(n)) {
         this.$message.info('该模型已在已选列表中，请调整顺序或先移除');
         return;
       }
       this.form.required_models.push(n);
-      if (!Array.isArray(this.form.required_model_versions)) this.form.required_model_versions = [];
-      this.form.required_model_versions.push(this.modelVersionText(item.version) || this.modelVersionOf(n));
     },
     removeRequiredModel(index) {
       if (this.isView) return;
       if (index < 0 || index >= this.form.required_models.length) return;
       this.form.required_models.splice(index, 1);
-      if (Array.isArray(this.form.required_model_versions)) {
-        this.form.required_model_versions.splice(index, 1);
-      }
     },
     moveRequiredModel(index, delta) {
       if (this.isView) return;
@@ -1542,60 +1511,22 @@ export default {
       const tmp = list[index];
       this.$set(list, index, list[target]);
       this.$set(list, target, tmp);
-      const versions = this.form.required_model_versions || [];
-      const versionTmp = versions[index];
-      this.$set(versions, index, versions[target]);
-      this.$set(versions, target, versionTmp);
     },
     clearRequiredModels() {
       if (this.isView) return;
       this.form.required_models = [];
-      this.form.required_model_versions = [];
     },
-    syncRequiredModelVersions(keepExisting) {
-      const names = this.form.required_models || [];
-      const saved = this.modelVersionText(this.form.skill_params && this.form.skill_params.model_version);
-      const current = this.form.required_model_versions || [];
-      this.form.required_model_versions = names.map((name, idx) => {
-        const listed = this.modelVersionOf(name);
-        if (listed) return listed;
-        if (keepExisting && this.modelVersionText(current[idx])) return this.modelVersionText(current[idx]);
-        if (idx === 0 && saved) return saved;
-        return '';
-      });
-    },
-    applySelectedModelVersion() {
-      const names = this.form.required_models || [];
-      if (!names.length) return;
-      const ver = this.modelVersionText((this.form.required_model_versions || [])[0])
-        || this.modelVersionOf(names[0]);
-      if (!ver) return;
-      if (!this.form.skill_params || typeof this.form.skill_params !== 'object') {
-        this.form.skill_params = {};
-      }
-      this.$set(this.form.skill_params, 'model_version', ver);
-    },
-    /** 模型名与技能默认一致时仍保存版本；名字也一致且版本未改时不写模型覆盖 */
+    /** 与技能默认完全一致时不写覆盖，子任务沿用 DEFAULT_CONFIG */
     normalizeRequiredModelsForSave() {
       const selected = (this.form.required_models || [])
         .map(n => String(n || '').trim())
         .filter(Boolean);
       if (!selected.length) return [];
       const defaults = this.skillDefaultModels || [];
-      const versions = this.form.required_model_versions || [];
-      const defaultVersion = this.modelVersionText(
-        this.form.skill_params && this.form.skill_params.model_version
-      );
-      const versionsMatchDefault = selected.every((name, i) => {
-        const selectedVersion = this.modelVersionText(versions[i]) || this.modelVersionOf(name);
-        const fallback = i === 0 ? defaultVersion : this.modelVersionOf(name);
-        return !selectedVersion || !fallback || selectedVersion === fallback;
-      });
       if (
         defaults.length
         && selected.length === defaults.length
         && selected.every((n, i) => n === defaults[i])
-        && versionsMatchDefault
       ) {
         return [];
       }
@@ -1635,7 +1566,6 @@ export default {
           if (page > 200) break;
         }
         this.modelOptions = collected;
-        this.syncRequiredModelVersions(true);
       } catch (e) {
         console.warn('加载模型列表失败', e);
       } finally {
@@ -1660,9 +1590,7 @@ export default {
       // 编辑回填已有覆盖时保留；新建或无覆盖时用技能默认顺序预填展示
       if (!keepSelection || !(this.form.required_models || []).length) {
         this.form.required_models = names.slice();
-        this.form.required_model_versions = [];
       }
-      this.syncRequiredModelVersions(!!keepSelection);
       this.ensureModelOptions();
       this.applySkillTrackingConfig(detail, !!keepSelection);
     },
@@ -2096,16 +2024,42 @@ export default {
         return cfg && Array.isArray(cfg.lines) && cfg.lines.length > 0;
       });
     },
+    gateIssue(cam) {
+      if (!this.requiredLineFields.some(f => f.key === 'gate_line')) return '';
+      const f = cam.fence || {}, p = this.form.skill_params || {};
+      const point = pt => {
+        if (!pt) return null;
+        const xy = Array.isArray(pt) ? pt : [pt.x, pt.y];
+        return xy.length >= 2 && xy.slice(0,2).every(n => n != null && n !== '' && Number.isFinite(Number(n)))
+          ? [Number(xy[0]), Number(xy[1])].join(',') : null;
+      };
+      const quad = r => {
+        if (!r || !Array.isArray(r.points)) return false;
+        const a = r.points.map(point);
+        if (a.length === 5 && a[0] === a[4]) a.pop();
+        return a.length === 4 && !a.includes(null) && new Set(a).size === 4;
+      };
+      if (!quad(f.gate_box) && !quad(p.gate_box) && !(f.regions || []).some(r => quad(r) && !r.invert)) {
+        return '请画四个不同角点的闸机框，不要勾选反选';
+      }
+      const valid = [f.gate_line, p.gate_line, f.count_line].some(l => l && [].concat(l.lines || [], [l]).some(item => {
+        const pair = Array.isArray(item) ? item : item && (item.line || item.points);
+        return pair && point(pair[0]) && point(pair[1]) && point(pair[0]) !== point(pair[1]);
+      }));
+      return valid ? '' : '请在闸机框内绘制中线';
+    },
     anyDrawn(cam) {
       return this.fenceDrawn(cam) || this.lineDrawn(cam);
     },
     drawBadgeClass(cam) {
+      if (this.gateIssue(cam)) return 'skip';
       if (this.anyDrawn(cam)) return 'drawn';
       if (this.fenceRequired && !this.fenceDrawn(cam)) return 'skip';
       if (this.requiredLineFields.length && !this.lineDrawn(cam)) return 'skip';
       return '';
     },
     drawBadgeText(cam) {
+      if (this.gateIssue(cam)) return '闸机配置不完整';
       if (this.anyDrawn(cam)) return '已绘制';
       if (this.fenceRequired && !this.fenceDrawn(cam)) return '未绘制·不启动';
       if (this.requiredLineFields.length && !this.lineDrawn(cam)) return '未绘制·必填';
@@ -2120,7 +2074,14 @@ export default {
       this.fenceVisible = true;
     },
     validateCountLines() {
-      const required = this.requiredLineFields;
+      for (const cam of this.form.cameras) {
+        const reason = this.gateIssue(cam);
+        if (reason) {
+          this.$message.warning((cam.camera_name || cam.camera_id) + ' · ' + reason);
+          return false;
+        }
+      }
+      const required = this.requiredLineFields.filter(f => f.key !== 'gate_line');
       if (!required.length) return true;
       const missing = this.form.cameras.filter(c => required.some(f => {
         const cfg = c.fence && c.fence[f.key];
@@ -2182,10 +2143,7 @@ export default {
           }))
         },
         frame_extraction: this.form.frame_extraction,
-        skill_params: (() => {
-          if (this.form.skill_kind !== 'llm') this.applySelectedModelVersion();
-          return this.pickCurrentSkillParams();
-        })(),
+        skill_params: this.pickCurrentSkillParams(),
         required_models: this.form.skill_kind === 'llm' ? [] : this.normalizeRequiredModelsForSave(),
         alert_name: this.form.alert_name,
         alert_level: this.form.alert_level === '' ? 0 : this.form.alert_level,
@@ -2211,7 +2169,7 @@ export default {
           }
         });
       }
-      if (!regions.length && !tripwires.length && !lineEntries.length) {
+      if (!regions.length && !tripwires.length && !lineEntries.length && !(fence && (fence.gate_box || fence.gate_line))) {
         return { enabled: false, points: [] };
       }
       const out = {
@@ -2220,6 +2178,8 @@ export default {
         points: regions.length ? (regions[0].points || []) : [],
         show_outside_fence: this.form.show_outside_fence !== false
       };
+      if (fence && fence.gate_box) out.gate_box = fence.gate_box;
+      if (fence && fence.gate_line && fence.gate_line.line) out.gate_line = fence.gate_line;
       if (tripwires.length) out.tripwires = tripwires;
       lineEntries.forEach(([key, cfg]) => { out[key] = cfg; });
       return out;
@@ -2350,6 +2310,7 @@ export default {
       }
     },
     async submit() {
+      if (!this.validateCountLines()) { this.step = 1; return; }
       this.ensureAlertNameDefault();
       if (!this.form.alert_name) { this.$message.warning('请输入预警名称'); this.step = 2; return; }
       if (this.form.alert_level === '') { this.$message.warning('请选择预警等级'); this.step = 2; return; }

@@ -104,6 +104,7 @@
             <el-button type="primary" size="small" icon="el-icon-plus" @click="openCreate">批量创建运行计划</el-button>
           </template>
           <template v-else>
+            <el-button size="small" icon="el-icon-data-analysis" :disabled="!taskList.length" @click="$refs.atlasPerf.open(taskSelection.length ? taskSelection : taskList)">链路诊断</el-button>
             <el-button size="small" :disabled="!taskSelection.length" @click="batchEnableTasks(false)">批量停用</el-button>
             <el-button size="small" :disabled="!taskSelection.length" @click="batchEnableTasks(true)">批量启用</el-button>
             <el-button size="small" :disabled="!taskSelection.length" @click="batchDeleteTasks">批量删除</el-button>
@@ -512,9 +513,10 @@
           <el-table-column label="结束时间" width="170" align="center">
             <template slot-scope="{ row }">{{ row.end_time || '-' }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="130" align="center" fixed="right">
+          <el-table-column label="操作" width="180" align="center" fixed="right">
             <template slot-scope="{ row }">
               <el-button type="text" size="mini" @click="viewTaskDetail(row)">查看</el-button>
+              <el-button type="text" size="mini" @click="$refs.atlasPerf.open([row])">性能</el-button>
               <el-button type="text" size="mini" class="danger-text" @click="deleteTask(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -598,11 +600,13 @@
         <el-button type="primary" @click="dismissBgSave">{{ bgSaveRunning ? '隐藏' : '关闭' }}</el-button>
       </span>
     </el-dialog>
+    <atlas-performance ref="atlasPerf" />
   </div>
 </template>
 
 <script>
 import { runPlanAPI, skillAPI, realtimeMonitorAPI, formatApiError } from '@/components/service/VisionAIService.js';
+import AtlasPerformance from './AtlasPerformance.vue';
 import RunPlanCreateDrawer from './RunPlanCreateDrawer.vue';
 import ChannelTreePanel, { resolveTreeChannel } from './ChannelTreePanel.vue';
 import { skillKindTagType } from './runPlanFormat.js';
@@ -637,7 +641,7 @@ function defaultFilters() {
 
 export default {
   name: 'RunPlanList',
-  components: { RunPlanCreateDrawer, ChannelTreePanel },
+  components: { AtlasPerformance, RunPlanCreateDrawer, ChannelTreePanel },
   data() {
     return {
       activeTab: 'plan',

@@ -3995,6 +3995,9 @@ export const systemMonitorAPI = {
   /**
    * 获取指定任务的性能报告（含推流详情）
    */
+  getVideoResources() {
+    return visionAIAxios.get('/api/v1/ai/monitor/video-resources');
+  },
   getTaskPerformance(taskId) {
     return visionAIAxios.get(`/api/v1/ai/monitor/task-performance/${taskId}`);
   },
