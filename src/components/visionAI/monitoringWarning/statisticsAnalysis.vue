@@ -14,7 +14,10 @@ export default {
       },
 
       timeRange: "today",
+      // 选择器即时响应输入，自定义日期确认后才提交到查询条件 timeRange。
+      timeRangeSelection: "today",
       customDateRange: [],
+      customDateRangeDraft: [],
       datePickerDialogVisible: false,
 
       exportLoading: false,
@@ -99,13 +102,16 @@ export default {
 
     async fetchStatistics() {
       const params = this.getTimeParams();
-      if (!params) return;
+      if (!params) return false;
 
       this.loading = true;
       try {
         const res = await alertAPI.getAlertStatistics(params);
         const stats = res.data && res.data.statistics ? res.data.statistics : null;
-        if (!stats) return;
+        if (!stats) {
+          this.$message.error("获取统计数据失败，请稍后重试");
+          return false;
+        }
 
         // 更新顶部卡片
         const s = stats.summary || {};
@@ -128,9 +134,11 @@ export default {
           count: c.count,
           percent: c.percent,
         }));
+        return true;
       } catch (e) {
         console.error("获取统计数据失败:", e);
         this.$message.error("获取统计数据失败，请稍后重试");
+        return false;
       } finally {
         this.loading = false;
       }
@@ -430,32 +438,48 @@ export default {
     // ──────────────────────────── 交互处理 ──────────────────────────────────
 
     handleTimeRangeChange(value) {
-      this.timeRange = value;
       if (value === "custom") {
-        this.datePickerDialogVisible = true;
+        this.openCustomDatePicker();
       } else {
-        this.fetchStatistics();
+        this.timeRange = value;
+        this.fetchStatistics().catch(() => {});
       }
     },
 
     onCustomClick() {
       if (this.timeRange === "custom") {
-        this.datePickerDialogVisible = true;
+        this.openCustomDatePicker();
       }
     },
 
+    openCustomDatePicker() {
+      if (this.datePickerDialogVisible) return;
+      this.customDateRangeDraft = Array.isArray(this.customDateRange)
+        ? [...this.customDateRange]
+        : [];
+      this.datePickerDialogVisible = true;
+    },
+
     handleCustomDateChange() {
-      if (this.customDateRange && this.customDateRange.length === 2) {
+      if (this.customDateRangeDraft && this.customDateRangeDraft.length === 2) {
+        this.customDateRange = [...this.customDateRangeDraft];
+        this.timeRange = "custom";
+        this.timeRangeSelection = "custom";
         this.datePickerDialogVisible = false;
-        this.fetchStatistics();
+        this.fetchStatistics().catch(() => {});
       }
     },
 
     cancelDatePicker() {
       this.datePickerDialogVisible = false;
-      if (!this.customDateRange || this.customDateRange.length !== 2) {
-        this.timeRange = "today";
-      }
+      this.restoreCustomDateDraft();
+    },
+
+    restoreCustomDateDraft() {
+      this.timeRangeSelection = this.timeRange;
+      this.customDateRangeDraft = Array.isArray(this.customDateRange)
+        ? [...this.customDateRange]
+        : [];
     },
 
     async refreshData() {
@@ -468,8 +492,8 @@ export default {
         background: "rgba(0,0,0,0.7)",
       });
       try {
-        await this.fetchStatistics();
-        this.$message.success("数据刷新成功");
+        const ok = await this.fetchStatistics();
+        if (ok) this.$message.success("数据刷新成功");
       } finally {
         loadingInstance.close();
         this.refreshing = false;
@@ -511,9 +535,9 @@ export default {
     <div class="header-bar">
       <div class="time-filter">
         <el-radio-group
-          v-model="timeRange"
+          v-model="timeRangeSelection"
           size="small"
-          @change="handleTimeRangeChange"
+          @input="handleTimeRangeChange"
         >
           <el-radio-button label="today">日</el-radio-button>
           <el-radio-button label="week">周</el-radio-button>
@@ -550,9 +574,10 @@ export default {
       :append-to-body="true"
       :close-on-click-modal="false"
       :modal-append-to-body="false"
+      @close="restoreCustomDateDraft"
     >
       <el-date-picker
-        v-model="customDateRange"
+        v-model="customDateRangeDraft"
         type="daterange"
         value-format="yyyy-MM-dd"
         range-separator="至"

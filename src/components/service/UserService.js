@@ -1,7 +1,7 @@
 import axios from 'axios'
 const config = require('../../../config/index.js')
 
-const AUTH_URL = config.API_BASE_URL + '/api/v1/auth'
+const AUTH_URL = config.API_BASE_URL ? config.API_BASE_URL + '/api/v1/auth' : '/auth'
 
 export default {
 

@@ -2,6 +2,7 @@
 // 导入API服务
 import VisionAIService from '../../service/VisionAIService.js'
 import { formatAlertDateTime } from './utils/alertFormatting.js'
+import { currentOperatorName } from '../../../utils/platformUser'
 
 // 解构获取archiveAPI和alertAPI（用于拉取预警详情）
 const { archiveAPI, alertAPI } = VisionAIService
@@ -364,7 +365,20 @@ export default {
     },
 
     async reloadArchivesList(params = {}) {
-      const list = await this.fetchArchivesList(params);
+      let list = await this.fetchArchivesList(params);
+
+      // 删除当前页最后一条档案后，原页码可能已经超出新的总页数。
+      if (list.length === 0 && this.archivesPagination.total > 0) {
+        const lastPage = Math.max(
+          1,
+          Math.ceil(this.archivesPagination.total / this.archivesPagination.pageSize)
+        );
+        if (this.archivesPagination.currentPage > lastPage) {
+          this.archivesPagination.currentPage = lastPage;
+          list = await this.fetchArchivesList({ ...params, page: lastPage });
+        }
+      }
+
       this.archivesList = list;
 
       if (list.length > 0) {
@@ -1207,7 +1221,7 @@ export default {
            remark: '', // 新建时备注为空
            violation_image_url: this.addForm.violationImage || '',
            violation_video_url: this.addForm.violationVideo || '',
-           created_by: '当前用户' // 这里应该从用户信息中获取
+           created_by: currentOperatorName()
          };
 
          console.log('添加预警记录数据:', recordData);
@@ -1621,7 +1635,7 @@ export default {
            start_time: startTime,
            end_time: endTime,
            image_url: this.newArchiveForm.image || '',
-           created_by: '当前用户' // 这里应该从用户信息中获取
+           created_by: currentOperatorName()
          };
 
          console.log('创建档案数据:', archiveData);
@@ -2384,7 +2398,7 @@ export default {
           <i class="el-icon-warning" style="color: #f56c6c; font-size: 24px;"></i>
         </div>
         <p>确定要删除档案 "<strong>{{ deleteArchiveName }}</strong>" 吗？</p>
-        <p style="color: #909399; font-size: 12px; margin-top: 8px;">删除后该档案及其关联的所有预警记录都将被删除，此操作不可恢复！</p>
+        <p style="color: #909399; font-size: 12px; margin-top: 8px;">删除后该档案将从档案列表中移除，档案内的预警将解除关联并恢复为“已处理”状态，预警记录不会被删除。是否继续？</p>
       </div>
       <div slot="footer" class="dialog-footer">
         <el-button size="small" @click="deleteArchiveConfirmVisible = false" class="cancel-btn">取 消</el-button>

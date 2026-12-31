@@ -118,6 +118,18 @@ const handleSimpleResponse = (response, apiName) => {
   return response;
 };
 
+export const llmSettingsAPI = {
+  get() {
+    return visionAIAxios.get('/api/v1/system/llm');
+  },
+  save(data) {
+    return visionAIAxios.put('/api/v1/system/llm', data);
+  },
+  test(data) {
+    return visionAIAxios.post('/api/v1/system/llm/test', data, { timeout: 15000 });
+  }
+};
+
 // 模型服务API
 export const modelAPI = {
   // 获取模型列表

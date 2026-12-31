@@ -1,5 +1,6 @@
 <template>
   <div class="model-list">
+    <llm-settings-bar />
     <!-- 操作区域 -->
     <div class="filter-section">
       <div class="toolbar">
@@ -450,9 +451,11 @@
 </template>
 
 <script>
+import LlmSettingsBar from "./LlmSettingsBar.vue";
 import { modelAPI } from '@/components/service/VisionAIService';
 
 export default {
+  components: { LlmSettingsBar },
   name: 'ModelList',
   data() {
     return {

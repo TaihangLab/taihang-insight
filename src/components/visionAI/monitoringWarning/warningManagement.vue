@@ -1,6 +1,7 @@
 <script>
 import WarningDetail from './warningDetail.vue'
 import { alertAPI, archiveAPI } from '@/components/service/VisionAIService.js'
+import { currentOperatorName } from '@/utils/platformUser'
 
 export default {
   name: "WarningManagement",
@@ -852,17 +853,8 @@ export default {
       return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
     },
     
-    // 获取当前用户昵称
     getCurrentUserName() {
-      // 从用户登录信息或Vuex store中获取，或从本地存储获取
-      const savedUserName = localStorage.getItem('currentUserName')
-      
-      if (savedUserName) {
-        return savedUserName
-      } else {
-        // 如果没有保存的用户名，返回默认值
-        return '系统用户'
-      }
+      return currentOperatorName()
     },
     
     
@@ -1914,11 +1906,17 @@ export default {
         
         console.log('✅ finishProcessing - 找到预警信息:', warning.id)
 
+        const notes = (this.remarkForm.remark || '').trim()
+        if (!notes) {
+          this.$message.warning('请输入处理意见')
+          return
+        }
+
         // 准备API更新数据
         const apiAlertId = warning._apiData ? warning._apiData.alert_id : parseInt(warningId)
         const updateData = {
           status: 3, // 已处理状态
-          processing_notes: this.remarkForm.remark ? `${this.remarkForm.remark}\n处理已完成` : '处理已完成',
+          processing_notes: notes,
           processed_by: this.getCurrentUserName()
         }
 

@@ -162,6 +162,12 @@ export default {
   },
   methods: {
     loginout() {
+      if (document.cookie.includes("myapp_account=")) {
+        userService.clearUserInfo();
+        userService.clearLoginStatus();
+        window.top.location.href = "/platform-logout";
+        return;
+      }
       // 清除所有用户信息和登录状态
       userService.clearUserInfo();
       userService.clearLoginStatus();

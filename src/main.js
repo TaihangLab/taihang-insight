@@ -2,6 +2,7 @@ import Vue from 'vue';
 import App from './App.vue';
 import ElementUI, {Notification} from 'element-ui';
 import 'element-ui/lib/theme-chalk/index.css';
+import './styles/platform.css';
 import router from './router/index.js';
 import axios from 'axios';
 import VueCookies from 'vue-cookies';
@@ -65,7 +66,21 @@ Vue.prototype.$channelTypeList = {
 
 
 
-new Vue({
-  router: router,
-  render: h => h(App),
-}).$mount('#app')
+import userService from './components/service/UserService'
+
+async function start() {
+  if (document.cookie.split(';').some(item => item.trim().startsWith('myapp_account='))) {
+    userService.setToken("")
+    userService.clearUserInfo()
+    const response = await fetch('/platform-session', { method: 'POST' })
+    if (!response.ok) throw new Error('算法平台登录已失效，请重新登录')
+    const session = await response.json()
+    userService.setUser(session.user)
+    userService.setToken(session.access_token)
+  }
+  new Vue({ router, render: h => h(App) }).$mount('#app')
+}
+
+start().catch(error => {
+  document.getElementById('app').textContent = error.message
+})

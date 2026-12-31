@@ -4,8 +4,8 @@
 
 const path = require('path')
 
-// 后端API基础地址配置
-const API_BASE_URL = 'http://127.0.0.1:8000'
+// 空字符串表示和页面同源，由前端 nginx 转到视觉 API
+const API_BASE_URL = process.env.VISION_API_BASE || ''
 
 module.exports = {
   // 导出API配置供前端使用
@@ -52,11 +52,11 @@ module.exports = {
 
   build: {
     // Template for index.html
-    index: path.resolve(__dirname, '../../src/main/resources/static/index.html'),
+    index: path.resolve(__dirname, '../dist/index.html'),
 
     // Paths
-    assetsRoot: path.resolve(__dirname, '../../src/main/resources/static/'),
-    assetsSubDirectory: './static',
+    assetsRoot: path.resolve(__dirname, '../dist'),
+    assetsSubDirectory: 'static',
     assetsPublicPath: '/',
 
     /**
@@ -71,7 +71,7 @@ module.exports = {
     // Surge or Netlify already gzip all static assets for you.
     // Before setting to `true`, make sure to:
     // npm install --save-dev compression-webpack-plugin
-    productionGzip: true,
+    productionGzip: false,
     productionGzipExtensions: ['js', 'css'],
 
     // Run the build command with an extra argument to
